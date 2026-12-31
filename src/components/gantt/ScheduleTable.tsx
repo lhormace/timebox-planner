@@ -29,6 +29,17 @@ export function ScheduleTable({
           </tr>
         </thead>
         <tbody>
+          {schedule.finished.map((s) => (
+            <tr key={s.taskId} className="border-t border-gray-100 text-gray-500">
+              <td className="px-2 py-1">{title(s.taskId)}</td>
+              <td className="px-2 py-1">{day(schedule.axis.dateAt(s.es))}</td>
+              <td className="px-2 py-1">{day(schedule.axis.dateAt(s.ef))}</td>
+              <td className="px-2 py-1">−</td>
+              <td className="px-2 py-1">完了</td>
+              <td className="px-2 py-1">{names(getPredecessors(dependencies, s.taskId).map((d) => d.predecessorId))}</td>
+              <td className="px-2 py-1">{names(getSuccessors(dependencies, s.taskId).map((d) => d.successorId))}</td>
+            </tr>
+          ))}
           {schedule.tasks.map((s) => (
             <tr key={s.taskId} className="border-t border-gray-100">
               <td className="px-2 py-1">{title(s.taskId)}{s.external && "（他プロジェクト）"}</td>

@@ -16,7 +16,7 @@ export function createBaseline(input: {
   today: string;
 }): Result<Baseline> {
   const { tasks, members, projectId, existing, today } = input;
-  const own = tasks.filter((t) => t.projectId === projectId);
+  const own = tasks.filter((t) => t.projectId === projectId && t.kind !== "partner");
   if (own.length === 0) return { ok: false, message: "タスクがないため、計画を確定できません" };
   const count = existing.filter((b) => b.projectId === projectId).length;
   const reason = input.reason?.trim();
@@ -72,7 +72,9 @@ export function compareBaseline(
   settings: PlannerSettings,
   today: string
 ): BaselineDiff {
-  const current = tasks.filter((t) => t.projectId === baseline.projectId);
+  const current = tasks.filter(
+    (t) => t.projectId === baseline.projectId && t.kind !== "partner"
+  );
   const before = new Map(baseline.tasks.map((t) => [t.taskId, t]));
   const now = new Set(current.map((t) => t.id));
   const shift = (from: string | undefined, to: string | undefined) =>

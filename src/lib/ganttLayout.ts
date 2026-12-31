@@ -10,7 +10,7 @@ export type Bar = { taskId: string; x: number; y: number; width: number; height:
 export const dayX = (day: number) => (day - 1) * DAY_WIDTH;
 
 // One bar per row that has a schedule; other rows (headings) stay empty.
-export function layoutBars(rows: (string | undefined)[], scheduled: ScheduledTask[]): Bar[] {
+export function layoutBars(rows: (string | undefined)[], scheduled: Pick<ScheduledTask, "taskId" | "es" | "ef">[]): Bar[] {
   const byId = new Map(scheduled.map((s) => [s.taskId, s]));
   return rows.flatMap((taskId, index) => {
     const s = taskId ? byId.get(taskId) : undefined;

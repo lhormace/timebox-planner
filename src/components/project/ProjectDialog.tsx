@@ -137,7 +137,9 @@ export function ProjectDialog({ onClose }: Props) {
       count > 0
         ? `「${project.name}」を削除しますか？ このプロジェクトのタスク${count}件と、入力した実績も削除されます。`
         : `「${project.name}」を削除しますか？`;
-    if (confirm(message)) removeProject(project.id);
+    if (!confirm(message)) return;
+    const result = removeProject(project.id);
+    if (!result.ok) alert(result.message);
   };
 
   const handleAdd = () => {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { ja } from "date-fns/locale";
 import { usePlannerStore } from "@/store/usePlannerStore";
+import { withPartnerSchedule } from "@/lib/acceptance";
 import { calculateCriticalPath } from "@/lib/criticalPath";
 import { toIsoDate } from "@/lib/dates";
 import { getPredecessors, getSuccessors, groupByProject } from "@/lib/dependency";
@@ -27,8 +28,8 @@ function milestoneNote(m: Milestone, state: MilestoneState | undefined) {
 }
 
 export function GanttView() {
-  const { tasks, projects, members, settings, dependencies, phases, milestones } =
-    usePlannerStore();
+  const store = usePlannerStore();
+  const { projects, members, settings, dependencies, phases, milestones } = store;
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
   const [highlight, setHighlight] = useState(false);
   const [byProject, setByProject] = useState(false);
@@ -38,6 +39,13 @@ export function GanttView() {
   const [closed, setClosed] = useState<string[]>([]);
   const today = toIsoDate(new Date());
   const all = projectId === "";
+  const { tasks: saved, deliverables, submissions, purchaseOrders } = store;
+  // Partner tasks get their days from the delivery records.
+  const tasks = useMemo(
+    () =>
+      withPartnerSchedule(saved, { deliverables, submissions, purchaseOrders }, settings, today),
+    [saved, deliverables, submissions, purchaseOrders, settings, today]
+  );
 
   const result = useMemo(
     () =>
@@ -55,7 +63,9 @@ export function GanttView() {
 
   const rows: GanttRow[] = [];
   if (schedule) {
-    const order = new Map(schedule.tasks.map((s, i) => [s.taskId, s.es * 10000 + i]));
+    const order = new Map(
+      [...schedule.finished, ...schedule.tasks].map((s, i) => [s.taskId, s.es * 10000 + i])
+    );
     const states = checkMilestones(milestones, phases, tasks, schedule, today);
     const sorted = <T extends { id: string }>(list: T[]) =>
       [...list].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
@@ -113,10 +123,11 @@ export function GanttView() {
 
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? "不明";
   const links = groupByProject(tasks, dependencies);
-  const selected = schedule?.tasks.find((s) => s.taskId === selectedId);
+  const openSelected = schedule?.tasks.find((s) => s.taskId === selectedId);
+  const selected = openSelected ?? schedule?.finished.find((s) => s.taskId === selectedId);
   const taskTitle = (id: string) => tasks.find((t) => t.id === id)?.title ?? "不明";
   const list = (ids: string[]) => (ids.length === 0 ? "なし" : ids.map(taskTitle).join("、"));
-  const editing = tasks.find((t) => t.id === editingId);
+  const editing = saved.find((t) => t.id === editingId);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -183,9 +194,17 @@ export function GanttView() {
               <div className="rounded-lg border border-gray-200 bg-white p-3 text-xs">
                 <div className="flex items-center gap-2">
                   <strong className="text-sm">{taskTitle(selected.taskId)}</strong>
-                  <Button size="xs" variant="outline" onClick={() => setEditingId(selected.taskId)}>編集・前後関係</Button>
+                  {saved.find((t) => t.id === selected.taskId)?.kind === "partner" ? (
+                    <Link href="/contracts" className="text-indigo-600 hover:underline">協力会社の成果物（発注と受入で編集）</Link>
+                  ) : (
+                    <Button size="xs" variant="outline" onClick={() => setEditingId(selected.taskId)}>編集・前後関係</Button>
+                  )}
                 </div>
-                <p>余裕日数: {selected.float}日{selected.critical && "（クリティカル）"}</p>
+                {openSelected ? (
+                  <p>余裕日数: {openSelected.float}日{openSelected.critical && "（クリティカル）"}</p>
+                ) : (
+                  <p>完了しています</p>
+                )}
                 <p>先行: {list(getPredecessors(dependencies, selected.taskId).map((d) => d.predecessorId))}</p>
                 <p>後続: {list(getSuccessors(dependencies, selected.taskId).map((d) => d.successorId))}</p>
               </div>

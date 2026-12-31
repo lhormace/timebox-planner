@@ -2,6 +2,8 @@ import { isIsoDate, roundHours, toIsoDate } from "@/lib/dates";
 import { snapshot } from "@/lib/history";
 import { isValidLag } from "@/lib/dependency";
 import { Result } from "@/lib/result";
+import { InvalidContract, normalizeContracts } from "@/lib/normalizeContracts";
+import { ContractData } from "@/types/contracts";
 import {
   Baseline,
   Dependency,
@@ -19,7 +21,7 @@ import {
   WorkStatus,
 } from "@/types";
 
-export type PlannerData = {
+export type PlannerData = ContractData & {
   members: Member[];
   projects: Project[];
   teams: Team[];
@@ -221,6 +223,8 @@ function normalizeTask(input: unknown, seen: Set<string>, where: string): Task {
       ? raw.reminderDaysBefore.filter((v): v is number => Number.isInteger(v) && (v as number) >= 0)
       : undefined,
     phaseId: optionalText(raw.phaseId),
+    kind: raw.kind === "partner" ? "partner" : undefined,
+    startDate: optionalDate(raw.startDate),
   });
 }
 
@@ -436,11 +440,12 @@ export function normalizePlannerData(
         teams: outTeams,
         tasks: outTasks,
         settings,
+        ...normalizeContracts(raw, projectIds, outTasks),
         ...normalizeSchedule(raw, projectIds, outTasks),
       },
     };
   } catch (e) {
-    if (e instanceof InvalidData) return { ok: false, message: e.message };
+    if (e instanceof InvalidData || e instanceof InvalidContract) return { ok: false, message: e.message };
     throw e;
   }
 }

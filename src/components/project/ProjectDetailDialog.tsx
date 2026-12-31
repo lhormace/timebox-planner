@@ -44,12 +44,14 @@ type Props = {
 };
 
 export function ProjectDetailDialog({ project, onClose }: Props) {
-  const { tasks, members } = usePlannerStore();
+  const store = usePlannerStore();
+  const { tasks, members } = store;
+  const [includeAmounts, setIncludeAmounts] = useState(true);
 
   const today = toIsoDate(new Date());
   const [byDiff, setByDiff] = useState(false);
   const projectTasks = getProjectTasks(tasks, project.id);
-  const finance = getProjectFinance(tasks, members, project, today);
+  const finance = getProjectFinance(tasks, members, project, today, store);
   const placementRate = getPlacementRate(tasks, project.id);
   const unrated = hasUnratedAssignee(tasks, members, project.id);
   const memberBreakdown = getProjectMemberBreakdown(tasks, members, project.id);
@@ -59,9 +61,10 @@ export function ProjectDetailDialog({ project, onClose }: Props) {
   const rows = sortedTasks.map((task) => ({ task, variance: getTaskVariance(task, today) }));
   if (byDiff) rows.sort((a, b) => b.variance.forecastDiff - a.variance.forecastDiff);
 
+  const totalCost = finance.forecastCost + finance.orderCost + finance.expense;
   const budgetUsedPct =
-    finance.budget !== undefined && finance.budget > 0
-      ? Math.min(100, (finance.forecastCost / finance.budget) * 100)
+    finance.revenue !== undefined && finance.revenue > 0
+      ? Math.min(100, (totalCost / finance.revenue) * 100)
       : undefined;
 
   return (
@@ -71,11 +74,15 @@ export function ProjectDetailDialog({ project, onClose }: Props) {
           <DialogTitle className="flex items-center gap-2">
             <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: project.color }} />
             {project.name}
+            <label className="ml-auto flex items-center gap-1 text-xs font-normal text-gray-500">
+              <input type="checkbox" checked={includeAmounts} onChange={(e) => setIncludeAmounts(e.target.checked)} />
+              金額を含める
+            </label>
             <Button
               variant="outline"
               size="xs"
-              className="ml-auto mr-6"
-              onClick={() => exportProjectReport(project, tasks, members)}
+              className="mr-6"
+              onClick={() => exportProjectReport(project, tasks, members, store, includeAmounts)}
             >
               Excel出力
             </Button>
@@ -111,9 +118,11 @@ export function ProjectDetailDialog({ project, onClose }: Props) {
             </div>
           </div>
           <div className="bg-gray-50 rounded px-3 py-2">
-            <p className="text-[11px] text-gray-500">予算 / 損益分岐点（見込み原価で判定）</p>
+            <p className="text-[11px] text-gray-500">
+              {finance.basis === "contract" ? "売上（受注額と合意した変更）" : "予算"} / 損益分岐点（見込み原価で判定）
+            </p>
             <p className="text-lg font-bold text-gray-800">
-              {finance.budget !== undefined ? yen(finance.budget) : "未設定"}
+              {finance.revenue !== undefined ? yen(finance.revenue) : "未設定"}
             </p>
             {budgetUsedPct !== undefined && (
               <div className="mt-1 h-1.5 rounded-full bg-gray-200 overflow-hidden">
@@ -140,7 +149,17 @@ export function ProjectDetailDialog({ project, onClose }: Props) {
                 </span>
               </p>
             ) : (
-              <p className="text-lg font-bold text-gray-400">予算未設定</p>
+              <p className="text-lg font-bold text-gray-400">
+                {finance.basis === "contract" ? "受注額未入力" : "予算未設定"}
+              </p>
+            )}
+            {finance.orderCost + finance.expense !== 0 && (
+              <p className="text-[11px] text-gray-500">
+                社内の原価 {yen(finance.forecastCost)}・発注 {yen(finance.orderCost)}・その他 {yen(finance.expense)}
+              </p>
+            )}
+            {finance.missingAmounts > 0 && (
+              <p className="text-[11px] text-amber-600">金額が未入力の項目が{finance.missingAmounts}件あります</p>
             )}
             {finance.meetsTarget !== undefined && (
               <p className={"text-[11px] " + (finance.meetsTarget ? "text-emerald-600" : "text-red-600")}>

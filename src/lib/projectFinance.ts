@@ -1,3 +1,6 @@
+import { emptyContracts } from "@/lib/contracts";
+import { getProfit } from "@/lib/profitability";
+import { ContractData } from "@/types/contracts";
 import { isAfter, isBefore, parseISO } from "date-fns";
 import { Member, Placement, Project, Task } from "@/types";
 import { getEffectiveHours, getCompletionDate } from "@/lib/planner";
@@ -12,8 +15,10 @@ import {
 // Day rates are for 8 hours, whatever hours a member usually works.
 const HOURS_PER_PERSON_DAY = 8;
 
+// The work of the company's own people; partner deliverables are counted in
+// the contract figures instead.
 export function getProjectTasks(tasks: Task[], projectId: string): Task[] {
-  return tasks.filter((t) => t.projectId === projectId);
+  return tasks.filter((t) => t.projectId === projectId && t.kind !== "partner");
 }
 
 // A task fits its project's window when its deadline (and, once scheduled,
@@ -118,13 +123,21 @@ export type ProjectFinance = {
   meetsTarget: boolean | undefined; // marginRate >= targetMarginRate
   actualCost: number;
   forecastCost: number;
+  // What the margin is measured against: the order amount once a sales
+  // contract is registered, the budget until then.
+  revenue: number | undefined;
+  basis: "contract" | "budget";
+  orderCost: number;
+  expense: number;
+  missingAmounts: number;
 };
 
 export function getProjectFinance(
   tasks: Task[],
   members: Member[],
   project: Project,
-  today: string
+  today: string,
+  contracts: ContractData = emptyContracts()
 ): ProjectFinance {
   // Margins use the forecast, not the placed hours: days that didn't go to
   // plan stay placed and are placed again, which would count them twice.
@@ -132,9 +145,18 @@ export function getProjectFinance(
   const actualCost = getActualCost(tasks, members, project.id);
   const forecastCost = getForecastCost(tasks, members, project.id, today);
   const budget = project.budgetJpy;
-  const margin = budget !== undefined ? budget - forecastCost : undefined;
-  const marginRate = budget !== undefined && budget !== 0 ? (margin! / budget) * 100 : undefined;
-  const breakEven = budget !== undefined ? forecastCost <= budget : undefined;
+  // The same figures as the profitability screen, so the two can't disagree.
+  const profit = getProfit({
+    data: contracts,
+    projectId: project.id,
+    internalForecastCost: forecastCost,
+    budget,
+    includeNegotiating: false,
+  });
+  const known = budget !== undefined || profit.basis === "contract";
+  const margin = known ? profit.profit : undefined;
+  const marginRate = known ? profit.marginRate : undefined;
+  const breakEven = known ? profit.profit >= 0 : undefined;
   const targetMarginRate = project.targetMarginRate;
   const meetsTarget =
     marginRate !== undefined && targetMarginRate !== undefined ? marginRate >= targetMarginRate : undefined;
@@ -148,6 +170,11 @@ export function getProjectFinance(
     meetsTarget,
     actualCost,
     forecastCost,
+    revenue: known ? profit.revenue : undefined,
+    basis: profit.basis,
+    orderCost: profit.orderCost,
+    expense: profit.expense,
+    missingAmounts: profit.missingAmounts,
   };
 }
 

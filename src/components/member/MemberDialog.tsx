@@ -238,6 +238,7 @@ export function MemberDialog({ onClose }: Props) {
                 チーム管理
               </Button>
             </DialogTitle>
+            <p className="text-xs text-gray-500">協力会社の人は登録せず、「発注と受入」で発注として登録してください。</p>
           </DialogHeader>
 
           {/* Member list */}

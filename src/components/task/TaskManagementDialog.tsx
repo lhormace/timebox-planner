@@ -23,7 +23,8 @@ type Props = {
 export function TaskManagementDialog({ onClose, onEditTask }: Props) {
   const { tasks, members, projects, removeTask } = usePlannerStore();
 
-  const sortedTasks = [...tasks].sort((a, b) => a.deadline.localeCompare(b.deadline));
+  // Partner deliverables are managed on /contracts.
+  const sortedTasks = tasks.filter((t) => t.kind !== "partner").sort((a, b) => a.deadline.localeCompare(b.deadline));
 
   return (
     <Dialog open onOpenChange={onClose}>

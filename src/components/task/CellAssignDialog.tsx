@@ -35,7 +35,7 @@ export function CellAssignDialog({ memberId, date, onClose }: Props) {
   const member = members.find((m) => m.id === memberId);
   // Any task can be picked here — a task can have multiple assignees, so
   // selecting one this member isn't already on joins them to it.
-  const assignableTasks = tasks;
+  const assignableTasks = tasks.filter((t) => t.kind !== "partner");
 
   const [taskId, setTaskId] = useState(assignableTasks[0]?.id ?? "");
   const [hours, setHours] = useState(8);

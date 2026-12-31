@@ -22,7 +22,9 @@ export function buildPhaseTree(
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const ids = new Set(own.map((p) => p.id));
   const projectTasks = tasks.filter((t) => t.projectId === projectId);
-  const sum = (list: Task[]) => sumVariance(list.map((t) => getTaskVariance(t, today)));
+  const sum = (list: Task[]) => sumVariance(
+      list.filter((t) => t.kind !== "partner").map((t) => getTaskVariance(t, today))
+    );
 
   const node = (phase: Phase): PhaseNode & { all: Task[] } => {
     const children = own.filter((p) => p.parentId === phase.id).map(node);

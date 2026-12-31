@@ -20,10 +20,21 @@ export type CriticalPathResult = {
   tasks: ScheduledTask[]; // in dependency order
   axis: DayAxis;
   finishDate?: string;
+  // Finished tasks with the days they took. Drawn, but not part of the path.
+  finished: { taskId: string; es: number; ef: number }[];
 };
 
 const plannedDates = (task: Task) =>
   task.placements.filter((p) => p.hours > 0).map((p) => p.date).sort();
+
+// The days worked; the planned days when nothing was recorded.
+function finishedPeriod(task: Task): { start: string; end: string } | undefined {
+  const worked = task.placements.filter((p) => (p.actualHours ?? 0) > 0).map((p) => p.date).sort();
+  const days = worked.length > 0 ? worked : plannedDates(task);
+  const end = getEndDate(task) ?? days.at(-1);
+  if (!end) return undefined;
+  return { start: days[0] && days[0] < end ? days[0] : end, end };
+}
 
 export function calculateCriticalPath(input: {
   tasks: Task[];
@@ -60,10 +71,14 @@ export function calculateCriticalPath(input: {
     return Math.ceil(Math.max(0, getRemainingHours(task) - scheduled) / capacityOf(task));
   };
 
-  const dates = targets.flatMap((t) => {
-    const end = t.workStatus === "done" ? getEndDate(t) : undefined;
-    return end ? [...plannedDates(t), end] : plannedDates(t);
+  const periods = targets.flatMap((t) => {
+    const period = t.workStatus === "done" ? finishedPeriod(t) : undefined;
+    return period ? [{ taskId: t.id, ...period }] : [];
   });
+  const dates = [
+    ...targets.flatMap(plannedDates),
+    ...periods.flatMap((p) => [p.start, p.end]),
+  ];
   const slack =
     open.reduce((s, t) => s + Math.max(1, unplacedDays(t)), 0) +
     links.reduce((s, d) => s + Math.max(0, d.lagDays) + 1, 0) +
@@ -152,6 +167,15 @@ export function calculateCriticalPath(input: {
   });
   return {
     ok: true,
-    value: { tasks: result, axis, finishDate: finish > 0 ? axis.dateAt(finish) : undefined },
+    value: {
+      tasks: result,
+      axis,
+      finishDate: finish > 0 ? axis.dateAt(finish) : undefined,
+      finished: periods.map((p) => ({
+        taskId: p.taskId,
+        es: axis.indexOf(p.start),
+        ef: axis.indexOf(p.end),
+      })),
+    },
   };
 }

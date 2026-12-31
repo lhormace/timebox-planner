@@ -10,7 +10,9 @@ export function validateActual(
   today: string
 ): Result<number> {
   const { taskId, memberId, date, hours } = input;
-  if (!tasks.some((t) => t.id === taskId)) return fail("タスクが見つかりません");
+  const task = tasks.find((t) => t.id === taskId);
+  if (!task) return fail("タスクが見つかりません");
+  if (task.kind === "partner") return fail("協力会社のタスクには実績を入力できません");
   if (!isIsoDate(date)) return fail("日付を入力してください");
   if (date > today) return fail("未来の日の実績は入力できません");
   if (!Number.isFinite(hours) || hours < 0 || hours > 24) return fail("実績は0〜24hで入力してください");

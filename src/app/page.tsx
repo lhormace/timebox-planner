@@ -13,6 +13,7 @@ import { MemberDialog } from "@/components/member/MemberDialog";
 import { ProjectDialog } from "@/components/project/ProjectDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { StorageNotice } from "@/components/settings/StorageNotice";
+import { withPartnerSchedule } from "@/lib/acceptance";
 import { findViolations } from "@/lib/dependency";
 import { toIsoDate } from "@/lib/dates";
 import { usePlannerStore } from "@/store/usePlannerStore";
@@ -58,7 +59,9 @@ function Planner() {
   const viewRangeItems = Object.fromEntries(VIEW_RANGES.map((r) => [r.key, r.label]));
 
   const { tasks, projects, members, settings, dependencies, resetAll } = usePlannerStore();
-  const violations = findViolations(tasks, dependencies, settings);
+  const contracts = usePlannerStore();
+  const scheduleTasks = withPartnerSchedule(tasks, contracts, settings, toIsoDate(new Date()));
+  const violations = findViolations(scheduleTasks, dependencies, settings);
 
   const totalPlaced = tasks.reduce(
     (sum, t) => sum + t.placements.reduce((s, p) => s + p.hours, 0),
@@ -66,7 +69,8 @@ function Planner() {
   );
   const totalEstimated = tasks.reduce((sum, t) => sum + t.estimatedHours, 0);
   const today = toIsoDate(new Date());
-  const atRiskTasks = tasks.filter((t) => isAtRisk(t, today));
+  // Partner deliverables have no placements; their delays show on /contracts.
+  const atRiskTasks = tasks.filter((t) => t.kind !== "partner" && isAtRisk(t, today));
 
   const handleCellClick = (memberId: string, date: string) => {
     setSelectedMemberId(memberId);
@@ -125,6 +129,9 @@ function Planner() {
           </Button>
           <Link href="/gantt" className={buttonVariants({ variant: "outline", size: "sm" })}>
             ガント
+          </Link>
+          <Link href="/contracts" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            発注と受入
           </Link>
           <Link href="/help" className={buttonVariants({ variant: "outline", size: "sm" })}>
             ヘルプ
@@ -252,7 +259,11 @@ function Planner() {
               return (
                 <button
                   key={`${v.predecessorId}-${v.successorId}`}
-                  onClick={() => setPlacementTaskId(v.successorId)}
+                  onClick={() => {
+                    if (tasks.find((t) => t.id === v.successorId)?.kind !== "partner") {
+                      setPlacementTaskId(v.successorId);
+                    }
+                  }}
                   className="rounded border border-amber-300 bg-white px-2 py-0.5 text-[11px] text-amber-800 hover:bg-amber-100"
                 >
                   {title(v.successorId)}（先行: {title(v.predecessorId)}）—{" "}

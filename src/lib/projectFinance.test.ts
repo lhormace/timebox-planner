@@ -10,6 +10,7 @@ import {
   hasUnratedAssignee,
   isTaskWithinProjectWindow,
 } from "@/lib/projectFinance";
+import { emptyContracts } from "@/lib/contracts";
 import { examplePlacements, FRI, member, MON, task, THU, WED } from "@/lib/testFixtures";
 
 // 40,000 yen a day is 5,000 yen an hour.
@@ -38,6 +39,23 @@ describe("project money", () => {
     const none = getProjectFinance(tasks, members, { ...project, budgetJpy: undefined }, WED);
     expect([none.margin, none.marginRate, none.breakEven]).toEqual([undefined, undefined, undefined]);
     expect(getProjectFinance(tasks, members, { ...project, budgetJpy: 0 }, WED).marginRate).toBeUndefined();
+  });
+  it("FIN-12 uses the order amount and takes off orders and expenses", () => {
+    const contracts = {
+      ...emptyContracts(),
+      salesContracts: [{ projectId: "p1", clientName: "c", amount: 400000, deliveryDue: FRI }],
+      expenses: [
+        { id: "e", projectId: "p1", category: "other" as const, title: "x", amount: 100000, date: MON, confirmed: true },
+      ],
+    };
+    expect(getProjectFinance(tasks, members, project, WED, contracts)).toMatchObject({
+      basis: "contract",
+      revenue: 400000,
+      expense: 100000,
+      margin: 100000,
+      marginRate: 25,
+      meetsTarget: true,
+    });
   });
   it("FIN-06 prices the remaining hours at the assignees' rate when nothing is placed", () => {
     const idle = [task({ estimatedHours: 8, placements: [] })];

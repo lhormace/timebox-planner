@@ -13,8 +13,11 @@ import { canSetParent, removePhase } from "@/lib/phase";
 import { validateActual } from "@/lib/validation";
 import { Member, Project, Task, Placement, PlannerSettings, Team, WorkStatus, Baseline, TaskHistory, Dependency, Phase, Milestone } from "@/types";
 import { getJapanHolidaysForYears } from "@/lib/japanHolidays";
+import { emptyContracts, hasContractRecords } from "@/lib/contracts";
+import { contractActions, ContractActions } from "@/store/contractActions";
+import { ContractData } from "@/types/contracts";
 
-type PlannerStore = {
+type PlannerStore = ContractData & ContractActions & {
   members: Member[];
   projects: Project[];
   teams: Team[];
@@ -60,7 +63,7 @@ type PlannerStore = {
   removeTeam: (id: string) => void;
   addProject: (project: Project) => void;
   updateProject: (id: string, patch: Partial<Omit<Project, "id">>) => void;
-  removeProject: (id: string) => void;
+  removeProject: (id: string) => Result<void>;
   addTask: (task: Task) => void;
   updateTask: (id: string, patch: Partial<Task>) => void;
   removeTask: (id: string) => void;
@@ -91,11 +94,12 @@ type PlannerStore = {
           PlannerStore,
           "teams" | "baselines" | "taskHistory" | "dependencies" | "phases" | "milestones"
         >
-      >
+      > &
+      Partial<ContractData>
   ) => void;
 };
 
-const initialState: Pick<
+const initialState: ContractData & Pick<
   PlannerStore,
   | "members"
   | "projects"
@@ -108,6 +112,7 @@ const initialState: Pick<
   | "phases"
   | "milestones"
 > = {
+  ...emptyContracts(),
   dependencies: [],
   phases: [],
   milestones: [],
@@ -154,6 +159,7 @@ export const usePlannerStore = create<PlannerStore>()(
   persist(
     (set, get) => ({
       ...initialState,
+      ...contractActions(set, get),
 
       updateSettings: (patch) =>
         set((s) => ({ settings: { ...s.settings, ...patch } })),
@@ -183,6 +189,10 @@ export const usePlannerStore = create<PlannerStore>()(
           }
           return {
             members: s.members.filter((m) => m.id !== id),
+            defects: s.defects.map((d) => (d.ownerId === id ? { ...d, ownerId: undefined } : d)),
+            testResults: s.testResults.map((r) =>
+              r.memberId === id ? { ...r, memberId: undefined } : r
+            ),
             tasks: s.tasks.map((t) =>
               t.memberIds?.includes(id)
                 ? { ...t, memberIds: t.memberIds.filter((m) => m !== id) }
@@ -219,9 +229,26 @@ export const usePlannerStore = create<PlannerStore>()(
         set((s) => ({
           projects: s.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
         })),
-      removeProject: (id) =>
+      // Sales, placed orders and changes are records that must stay.
+      removeProject: (id) => {
+        if (hasContractRecords(get(), id)) {
+          return {
+            ok: false,
+            message: "受注、発注済みの発注、契約の変更があるプロジェクトは削除できません",
+          };
+        }
         set((s) => {
           const removed = new Set(s.tasks.filter((t) => t.projectId === id).map((t) => t.id));
+          // Only draft orders can be left at this point.
+          const orders = new Set(
+            s.purchaseOrders.filter((o) => o.projectId === id).map((o) => o.id)
+          );
+          const deliverables = new Set(
+            s.deliverables.filter((d) => orders.has(d.purchaseOrderId)).map((d) => d.id)
+          );
+          const submissions = new Set(
+            s.submissions.filter((x) => deliverables.has(x.deliverableId)).map((x) => x.id)
+          );
           return {
             projects: s.projects.filter((p) => p.id !== id),
             tasks: s.tasks.filter((t) => !removed.has(t.id)),
@@ -232,8 +259,18 @@ export const usePlannerStore = create<PlannerStore>()(
             ),
             phases: s.phases.filter((p) => p.projectId !== id),
             milestones: s.milestones.filter((m) => m.projectId !== id),
+            purchaseOrders: s.purchaseOrders.filter((o) => !orders.has(o.id)),
+            monthlyReports: s.monthlyReports.filter((r) => !orders.has(r.purchaseOrderId)),
+            deliverables: s.deliverables.filter((d) => !deliverables.has(d.id)),
+            submissions: s.submissions.filter((x) => !submissions.has(x.id)),
+            testCases: s.testCases.filter((x) => !deliverables.has(x.deliverableId)),
+            testResults: s.testResults.filter((x) => !submissions.has(x.submissionId)),
+            defects: s.defects.filter((x) => !deliverables.has(x.deliverableId)),
+            expenses: s.expenses.filter((e) => e.projectId !== id),
           };
-        }),
+        });
+        return { ok: true, value: undefined };
+      },
 
       addTask: (task) =>
         set((s) => ({
@@ -249,8 +286,12 @@ export const usePlannerStore = create<PlannerStore>()(
             return next;
           })
         ),
+      // A partner task goes only with its deliverable.
       removeTask: (id) =>
-        set((s) => ({
+        set((s) => s.deliverables.some((d) => d.taskId === id) ? s : ({
+          deliverables: s.deliverables.map((d) =>
+            d.testTaskId === id ? { ...d, testTaskId: undefined } : d
+          ),
           tasks: s.tasks.filter((t) => t.id !== id),
           taskHistory: s.taskHistory.filter((h) => h.taskId !== id),
           dependencies: s.dependencies.filter(
@@ -341,7 +382,7 @@ export const usePlannerStore = create<PlannerStore>()(
       addPlacement: (taskId, placement) =>
         set((s) => ({
           tasks: s.tasks.map((t) => {
-            if (t.id !== taskId) return t;
+            if (t.id !== taskId || t.kind === "partner") return t;
             const same = (p: Placement) =>
               p.memberId === placement.memberId && p.date === placement.date;
             const actualHours = placement.actualHours ?? t.placements.find(same)?.actualHours;
@@ -448,13 +489,14 @@ export const usePlannerStore = create<PlannerStore>()(
           dependencies: [],
           phases: [],
           milestones: [],
+          ...emptyContracts(),
           ...data,
         }),
     }),
     {
       name: "timebox-planner",
       storage: plannerStorage,
-      version: 2,
+      version: 3,
       // Saved data of every earlier version arrives here.
       migrate: (persisted) => {
         const result = normalizePlannerData(persisted);

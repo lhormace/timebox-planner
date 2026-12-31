@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import { buildExport, exportFileName, parseImport, PlannerData } from "@/lib/dataPortability";
+import { pickContracts } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
@@ -28,6 +29,7 @@ export function DataPortabilitySection() {
     milestones,
     loadData,
   } = usePlannerStore();
+  const store = usePlannerStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fileHandleRef = useRef<FileSystemFileHandle | null>(null);
   const [linkedFileName, setLinkedFileName] = useState<string | null>(null);
@@ -47,6 +49,7 @@ export function DataPortabilitySection() {
     dependencies,
     phases,
     milestones,
+    ...pickContracts(store),
   };
 
   const writeToBlob = () => {

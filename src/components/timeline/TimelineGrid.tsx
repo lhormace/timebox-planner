@@ -8,6 +8,8 @@ import { Task } from "@/types";
 import { cn } from "@/lib/utils";
 import { layoutBlock, layoutRow } from "@/lib/blockLayout";
 import { roundHours } from "@/lib/dates";
+import { withPartnerSchedule } from "@/lib/acceptance";
+import { toIsoDate } from "@/lib/dates";
 import { findViolations } from "@/lib/dependency";
 import { getCapacity, getNominalCapacity, getTimeOff, isOverCapacity } from "@/lib/capacity";
 import { PlacementBlock } from "@/components/timeline/PlacementBlock";
@@ -36,8 +38,10 @@ export function TimelineGrid({
 }: Props) {
   const { members, tasks: allTasks, projects, settings, dependencies, addPlacement } =
     usePlannerStore();
+  const contracts = usePlannerStore();
+  const scheduleTasks = withPartnerSchedule(allTasks, contracts, settings, toIsoDate(new Date()));
   const early = new Set(
-    findViolations(allTasks, dependencies, settings).map((v) => v.successorId)
+    findViolations(scheduleTasks, dependencies, settings).map((v) => v.successorId)
   );
   const tasks = projectFilterId ? allTasks.filter((t) => t.projectId === projectFilterId) : allTasks;
 

@@ -1,3 +1,4 @@
+import { emptyContracts } from "@/lib/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { buildExport, exportFileName, parseImport, SCHEMA_VERSION } from "@/lib/dataPortability";
 
@@ -12,6 +13,7 @@ const data = {
   dependencies: [],
   phases: [],
   milestones: [],
+  ...emptyContracts(),
 };
 
 describe("export and import", () => {

@@ -31,12 +31,14 @@ export function GanttChart({
   onToggle,
 }: Props) {
   const ids = rows.map((r) => (r.kind === "task" ? r.task.id : undefined));
-  const bars = layoutBars(ids, schedule.tasks);
+  const bars = layoutBars(ids, [...schedule.tasks, ...schedule.finished]);
+  const finished = new Set(schedule.finished.map((s) => s.taskId));
   const arrows = layoutArrows(bars, dependencies);
   const scheduled = new Map(schedule.tasks.map((s) => [s.taskId, s]));
   const lastDay = Math.max(
     14,
     ...schedule.tasks.map((s) => s.ef),
+    ...schedule.finished.map((s) => s.ef),
     ...rows.flatMap((r) => (r.kind === "milestone" ? [schedule.axis.indexOf(r.milestone.date)] : []))
   );
   const width = dayX(lastDay + 2);
@@ -106,7 +108,7 @@ export function GanttChart({
               const color = row?.kind === "task" ? row.color : "#6366f1";
               const critical = isCritical(bar.taskId);
               return (
-                <g key={bar.taskId} onClick={() => onSelect(bar.taskId)} className="cursor-pointer" opacity={highlight && !critical ? 0.35 : 1}>
+                <g key={bar.taskId} onClick={() => onSelect(bar.taskId)} className="cursor-pointer" opacity={highlight && !critical ? 0.35 : finished.has(bar.taskId) ? 0.5 : 1}>
                   <rect
                     x={bar.x + 1}
                     y={bar.y}

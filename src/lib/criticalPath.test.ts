@@ -86,6 +86,25 @@ describe("critical path", () => {
   });
 });
 
+describe("finished tasks", () => {
+  it("CPM-11 keeps the days worked by finished tasks apart from the path", () => {
+    const worked = task({
+      id: "done",
+      workStatus: "done",
+      placements: [
+        { memberId: "a", date: MON, hours: 8, actualHours: 8 },
+        { memberId: "a", date: TUE, hours: 0, actualHours: 4 },
+      ],
+    });
+    const result = run([worked]);
+    expect(result.tasks).toEqual([]);
+    expect(result.finished).toEqual([
+      { taskId: "done", es: result.axis.indexOf(MON), ef: result.axis.indexOf(TUE) },
+    ]);
+    expect(layoutBars(["done"], result.finished)[0].width).toBe(48);
+  });
+});
+
 describe("gantt layout", () => {
   const { tasks } = run(abcd, links);
 

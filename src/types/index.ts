@@ -69,6 +69,9 @@ export type Task = {
   tags: string[];
   reminderDaysBefore?: number[];
   phaseId?: string;
+  // A partner company's deliverable: no assignees, placements or actuals.
+  kind?: "partner";
+  startDate?: string; // set for partner tasks
 };
 
 // A placement is one "block" on the grid: member × day × hours
