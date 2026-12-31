@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## ⚠️ Next.js version warning
 
-This project uses **Next.js 16.2.6** (canary/pre-release-era APIs), which has breaking changes vs. the Next.js you were trained on — APIs, conventions, and file structure may differ. Before writing Next.js-specific code, check the relevant guide in `node_modules/next/dist/docs/` (`01-app/`, `02-pages/`, `03-architecture/`) and heed any deprecation notices.
+This project uses **Next.js 16.5.3**, which has breaking changes vs. the Next.js you were trained on — APIs, conventions, and file structure may differ. Before writing Next.js-specific code, check the relevant guide in `node_modules/next/dist/docs/` (`01-app/`, `02-pages/`, `03-architecture/`) and heed any deprecation notices.
 
 `npm run build` and `npm run lint` currently pass clean — no known breakage from the 16.x upgrade. Note: Next.js 16's flagship feature, [Instant Navigation / Cache Components](node_modules/next/dist/docs/01-app/02-guides/instant-navigation.md) (`unstable_instant`, `use cache`, Suspense-based static shells), does not apply here — this app is a fully static export (`output: "export"` in `next.config.ts`) with a single route and no server data fetching, so there's nothing for it to optimize. Don't introduce it unless the app moves off static export.
 
