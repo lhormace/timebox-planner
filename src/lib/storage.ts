@@ -20,10 +20,34 @@ export function isReadOnly(): boolean {
   return readOnly;
 }
 
+// Set while the browser refuses to store the data, e.g. when it is full.
+let saveFailed = false;
+const listeners = new Set<() => void>();
+
+function setSaveFailed(value: boolean) {
+  if (saveFailed === value) return;
+  saveFailed = value;
+  listeners.forEach((listener) => listener());
+}
+
+export const isSaveFailed = () => saveFailed;
+export function subscribeSaveFailed(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 const storage: StateStorage = {
   getItem: (name) => localStorage.getItem(name),
   setItem: (name, value) => {
-    if (!readOnly) localStorage.setItem(name, value);
+    if (readOnly) return;
+    try {
+      localStorage.setItem(name, value);
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
   },
   removeItem: (name) => localStorage.removeItem(name),
 };

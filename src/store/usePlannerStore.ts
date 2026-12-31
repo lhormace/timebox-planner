@@ -4,8 +4,12 @@ import { toIsoDate } from "@/lib/dates";
 import { normalizePlannerData } from "@/lib/normalize";
 import { plannerStorage, keepBackup } from "@/lib/storage";
 import { Result } from "@/lib/result";
+import { HandoverInput, HandoverPlan, planHandover, planMovePlacement } from "@/lib/handover";
+import { getLeftoverPlacements } from "@/lib/planner";
+import { recordHistory } from "@/lib/history";
+import { createBaseline } from "@/lib/baseline";
 import { validateActual } from "@/lib/validation";
-import { Member, Project, Task, Placement, PlannerSettings, Team, WorkStatus } from "@/types";
+import { Member, Project, Task, Placement, PlannerSettings, Team, WorkStatus, Baseline, TaskHistory } from "@/types";
 import { getJapanHolidaysForYears } from "@/lib/japanHolidays";
 
 type PlannerStore = {
@@ -14,6 +18,22 @@ type PlannerStore = {
   teams: Team[];
   tasks: Task[];
   settings: PlannerSettings;
+  baselines: Baseline[];
+  taskHistory: TaskHistory[];
+  handOver: (input: HandoverInput) => Result<HandoverPlan>;
+  movePlacement: (input: {
+    taskId: string;
+    date: string;
+    fromId: string;
+    toId: string;
+  }) => Result<Task>;
+  saveBaseline: (input: {
+    projectId: string;
+    name?: string;
+    reason?: string;
+    today: string;
+  }) => Result<Baseline>;
+  removeBaseline: (id: string) => void;
   updateSettings: (patch: Partial<PlannerSettings>) => void;
   addHoliday: (date: string) => void;
   removeHoliday: (date: string) => void;
@@ -42,16 +62,26 @@ type PlannerStore = {
   ) => Result<number>;
   clearActual: (taskId: string, memberId: string, date: string) => void;
   setProgress: (taskId: string, progressPct: number | undefined) => void;
-  setWorkStatus: (taskId: string, status: WorkStatus, today: string) => void;
+  setWorkStatus: (
+    taskId: string,
+    status: WorkStatus,
+    today: string,
+    options?: { removeLeftover: boolean }
+  ) => void;
   setPlacementHours: (taskId: string, memberId: string, date: string, hours: number) => void;
   resetAll: () => void;
   loadData: (
     data: Pick<PlannerStore, "members" | "projects" | "tasks" | "settings"> &
-      Partial<Pick<PlannerStore, "teams">>
+      Partial<Pick<PlannerStore, "teams" | "baselines" | "taskHistory">>
   ) => void;
 };
 
-const initialState: Pick<PlannerStore, "members" | "projects" | "teams" | "tasks" | "settings"> = {
+const initialState: Pick<
+  PlannerStore,
+  "members" | "projects" | "teams" | "tasks" | "settings" | "baselines" | "taskHistory"
+> = {
+  baselines: [],
+  taskHistory: [],
   members: [
     { id: "m1", lastName: "山田", firstName: "太郎", company: "", department: "", color: "#6366f1" },
     { id: "m2", lastName: "佐藤", firstName: "花子", company: "", department: "", color: "#f59e0b" },
@@ -73,6 +103,21 @@ const initialState: Pick<PlannerStore, "members" | "projects" | "teams" | "tasks
     fiscalYearStartMonth: 4,
   },
 };
+
+// Applies a change to one task and records it in the history if it matters.
+function changeTask(
+  s: Pick<PlannerStore, "tasks" | "taskHistory">,
+  id: string,
+  change: (task: Task) => Task
+) {
+  const before = s.tasks.find((t) => t.id === id);
+  if (!before) return s;
+  const after = change(before);
+  return {
+    tasks: s.tasks.map((t) => (t.id === id ? after : t)),
+    taskHistory: recordHistory(s.taskHistory, before, after, toIsoDate(new Date())),
+  };
+}
 
 export const usePlannerStore = create<PlannerStore>()(
   persist(
@@ -144,19 +189,60 @@ export const usePlannerStore = create<PlannerStore>()(
           projects: s.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
         })),
       removeProject: (id) =>
-        set((s) => ({
-          projects: s.projects.filter((p) => p.id !== id),
-          tasks: s.tasks.filter((t) => t.projectId !== id),
-        })),
+        set((s) => {
+          const removed = new Set(s.tasks.filter((t) => t.projectId === id).map((t) => t.id));
+          return {
+            projects: s.projects.filter((p) => p.id !== id),
+            tasks: s.tasks.filter((t) => !removed.has(t.id)),
+            taskHistory: s.taskHistory.filter((h) => !removed.has(h.taskId)),
+            baselines: s.baselines.filter((b) => b.projectId !== id),
+          };
+        }),
 
       addTask: (task) =>
-        set((s) => ({ tasks: [...s.tasks, task] })),
-      updateTask: (id, patch) =>
         set((s) => ({
-          tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+          tasks: [...s.tasks, task],
+          taskHistory: recordHistory(s.taskHistory, undefined, task, toIsoDate(new Date())),
         })),
+      updateTask: (id, patch) =>
+        set((s) => changeTask(s, id, (t) => ({ ...t, ...patch }))),
       removeTask: (id) =>
-        set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
+        set((s) => ({
+          tasks: s.tasks.filter((t) => t.id !== id),
+          taskHistory: s.taskHistory.filter((h) => h.taskId !== id),
+        })),
+
+      handOver: (input) => {
+        const result = planHandover(get().tasks, get().members, input);
+        if (result.ok) {
+          set((s) => ({ tasks: s.tasks.map((t) => (t.id === input.taskId ? result.value.task : t)) }));
+        }
+        return result;
+      },
+      movePlacement: (input) => {
+        const result = planMovePlacement(get().tasks, get().members, input);
+        if (result.ok) {
+          set((s) => ({ tasks: s.tasks.map((t) => (t.id === input.taskId ? result.value : t)) }));
+        }
+        return result;
+      },
+
+      saveBaseline: ({ projectId, name, reason, today }) => {
+        const { tasks, members, baselines } = get();
+        const result = createBaseline({
+          tasks,
+          members,
+          projectId,
+          existing: baselines,
+          name,
+          reason,
+          today,
+        });
+        if (result.ok) set((s) => ({ baselines: [...s.baselines, result.value] }));
+        return result;
+      },
+      removeBaseline: (id) =>
+        set((s) => ({ baselines: s.baselines.filter((b) => b.id !== id) })),
 
       // Replacing a day keeps the actual hours already recorded on it.
       addPlacement: (taskId, placement) =>
@@ -230,18 +316,22 @@ export const usePlannerStore = create<PlannerStore>()(
         })),
 
       setProgress: (taskId, progressPct) =>
-        set((s) => ({
-          tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, progressPct } : t)),
-        })),
+        set((s) => changeTask(s, taskId, (t) => ({ ...t, progressPct }))),
 
-      setWorkStatus: (taskId, status, today) =>
-        set((s) => ({
-          tasks: s.tasks.map((t) =>
-            t.id === taskId
-              ? { ...t, workStatus: status, completedOn: status === "done" ? today : undefined }
-              : t
-          ),
-        })),
+      setWorkStatus: (taskId, status, today, options) =>
+        set((s) =>
+          changeTask(s, taskId, (t) => {
+            const leftover = new Set(
+              status === "done" && options?.removeLeftover ? getLeftoverPlacements(t, today) : []
+            );
+            return {
+              ...t,
+              placements: t.placements.filter((p) => !leftover.has(p)),
+              workStatus: status,
+              completedOn: status === "done" ? today : undefined,
+            };
+          })
+        ),
 
       setPlacementHours: (taskId, memberId, date, hours) =>
         set((s) => ({
@@ -258,7 +348,7 @@ export const usePlannerStore = create<PlannerStore>()(
         })),
 
       resetAll: () => set(initialState),
-      loadData: (data) => set({ teams: [], ...data }),
+      loadData: (data) => set({ teams: [], baselines: [], taskHistory: [], ...data }),
     }),
     {
       name: "timebox-planner",

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { usePlannerStore } from "@/store/usePlannerStore";
+import { roundHours } from "@/lib/dates";
+import { getLeftoverPlacements } from "@/lib/planner";
 import { validateProgress } from "@/lib/validation";
 import { Task } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -24,7 +26,18 @@ export function ProgressControl({ task, today }: { task: Task; today: string }) 
 
   const toggleDone = () => {
     const hasActual = task.placements.some((p) => p.actualHours !== undefined);
-    setWorkStatus(task.id, done ? (hasActual ? "doing" : "todo") : "done", today);
+    if (done) {
+      setWorkStatus(task.id, hasActual ? "doing" : "todo", today);
+      return;
+    }
+    const leftover = getLeftoverPlacements(task, today);
+    const hours = roundHours(leftover.reduce((s, p) => s + p.hours, 0));
+    const removeLeftover =
+      leftover.length > 0 &&
+      confirm(
+        `明日以降の予定が${leftover.length}件（${hours}h）残っています。削除しますか？\n「キャンセル」を選ぶと、予定を残したまま完了にします。`
+      );
+    setWorkStatus(task.id, "done", today, { removeLeftover });
   };
 
   return (

@@ -87,3 +87,31 @@ export type PlannerSettings = {
   // 1-12; the calendar month the fiscal year starts on (e.g. 4 = April).
   fiscalYearStartMonth: number;
 };
+
+// A frozen copy of a project's plan, to compare later plans against.
+export type Baseline = {
+  id: string;
+  projectId: string;
+  name: string;
+  reason?: string; // required from the second one on
+  savedOn: string;
+  plannedCost?: number;
+  costIncomplete: boolean; // some assignees had no rate
+  tasks: {
+    taskId: string;
+    title: string;
+    estimatedHours: number;
+    deadline: string;
+    plannedByDate: Record<string, number>;
+  }[];
+};
+
+// The values of a task as of a day, kept whenever they change.
+export type TaskHistory = {
+  taskId: string;
+  date: string;
+  progressPct?: number; // 100 once done
+  done?: boolean;
+  estimatedHours: number;
+  deadline: string;
+};

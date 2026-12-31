@@ -29,10 +29,16 @@ export function isFullyPlaced(task: Task): boolean {
   return getPlacedHours(task) >= task.estimatedHours;
 }
 
-// A task is "at risk" if it's not fully scheduled yet, or if the work that
-// is scheduled finishes after the deadline.
-export function isAtRisk(task: Task): boolean {
+// Still open after its deadline.
+export function isPastDeadline(task: Task, today: string): boolean {
+  return task.workStatus !== "done" && today > task.deadline;
+}
+
+// A task is "at risk" if it's past its deadline, not fully scheduled yet, or
+// if the work that is scheduled finishes after the deadline.
+export function isAtRisk(task: Task, today: string): boolean {
   if (task.workStatus === "done") return false;
+  if (isPastDeadline(task, today)) return true;
   if (!isFullyPlaced(task)) return true;
   const completion = getCompletionDate(task);
   return !!completion && isAfter(parseISO(completion), parseISO(task.deadline));
@@ -58,11 +64,18 @@ export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
   overdue: "遅延",
 };
 
-export function getTaskStatus(task: Task): TaskStatus {
+export function getTaskStatus(task: Task, today: string): TaskStatus {
+  if (isPastDeadline(task, today)) return "overdue";
   const placed = getPlacedHours(task);
   if (placed === 0) return "not_started";
   const completion = getCompletionDate(task);
   const overdue = !!completion && isAfter(parseISO(completion), parseISO(task.deadline));
   if (overdue) return "overdue";
   return placed < task.estimatedHours ? "in_progress" : "on_track";
+}
+
+// Planned days after today that have no work recorded: what is left over when
+// a task finishes early.
+export function getLeftoverPlacements(task: Task, today: string) {
+  return task.placements.filter((p) => p.date > today && p.actualHours === undefined);
 }

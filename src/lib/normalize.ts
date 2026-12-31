@@ -1,7 +1,10 @@
-import { isIsoDate, roundHours } from "@/lib/dates";
+import { isIsoDate, roundHours, toIsoDate } from "@/lib/dates";
+import { snapshot } from "@/lib/history";
 import { Result } from "@/lib/result";
 import {
+  Baseline,
   Member,
+  TaskHistory,
   Placement,
   PlannerSettings,
   Priority,
@@ -18,6 +21,8 @@ export type PlannerData = {
   teams: Team[];
   tasks: Task[];
   settings: PlannerSettings;
+  baselines: Baseline[];
+  taskHistory: TaskHistory[];
 };
 
 const DEFAULT_COLOR = "#6366f1";
@@ -204,9 +209,73 @@ function normalizeSettings(input: unknown): PlannerSettings {
   };
 }
 
+function normalizeBaseline(input: unknown, seen: Set<string>, where: string): Baseline {
+  const raw = record(input, where);
+  if (!isIsoDate(raw.savedOn) || !Array.isArray(raw.tasks)) {
+    throw new InvalidData(`${where}の形式が正しくありません`);
+  }
+  return compact<Baseline>({
+    id: requiredId(raw.id, seen, where),
+    projectId: text(raw.projectId),
+    name: text(raw.name) || "当初計画",
+    reason: optionalText(raw.reason),
+    savedOn: raw.savedOn,
+    plannedCost: nonNegative(raw.plannedCost),
+    costIncomplete: raw.costIncomplete === true,
+    tasks: raw.tasks.map((item) => {
+      const t = record(item, where);
+      const estimatedHours = nonNegative(t.estimatedHours);
+      if (!text(t.taskId) || estimatedHours === undefined || !isIsoDate(t.deadline)) {
+        throw new InvalidData(`${where}のタスクが正しくありません`);
+      }
+      const byDate = record(t.plannedByDate, where);
+      return {
+        taskId: text(t.taskId),
+        title: text(t.title),
+        estimatedHours,
+        deadline: t.deadline,
+        plannedByDate: Object.fromEntries(
+          Object.entries(byDate).flatMap(([date, hours]) => {
+            const n = nonNegative(hours);
+            return isIsoDate(date) && n !== undefined ? [[date, n]] : [];
+          })
+        ),
+      };
+    }),
+  });
+}
+
+// Entries that can't be read are dropped: they only affect the trend.
+function normalizeHistory(input: unknown, tasks: Task[], today: string): TaskHistory[] {
+  const ids = new Set(tasks.map((t) => t.id));
+  const out: TaskHistory[] = (Array.isArray(input) ? input : []).flatMap((item) => {
+    const raw = (item ?? {}) as Raw;
+    const estimatedHours = nonNegative(raw.estimatedHours);
+    if (!ids.has(text(raw.taskId)) || !isIsoDate(raw.date) || !isIsoDate(raw.deadline)) return [];
+    if (estimatedHours === undefined) return [];
+    const progress = nonNegative(raw.progressPct);
+    return [
+      compact<TaskHistory>({
+        taskId: text(raw.taskId),
+        date: raw.date,
+        progressPct: progress !== undefined && progress <= 100 ? progress : undefined,
+        done: raw.done === true ? true : undefined,
+        estimatedHours,
+        deadline: raw.deadline,
+      }),
+    ];
+  });
+  // Tasks without any history start from the day they are converted.
+  const known = new Set(out.map((h) => h.taskId));
+  return [...out, ...tasks.filter((t) => !known.has(t.id)).map((t) => snapshot(t, today))];
+}
+
 // Turns saved or imported data of any past version into the current shape.
 // Only known fields are copied, and running it twice changes nothing.
-export function normalizePlannerData(input: unknown): Result<PlannerData> {
+export function normalizePlannerData(
+  input: unknown,
+  today: string = toIsoDate(new Date())
+): Result<PlannerData> {
   try {
     const raw = record(input, "データ");
     const { members, projects, tasks } = raw;
@@ -247,9 +316,16 @@ export function normalizePlannerData(input: unknown): Result<PlannerData> {
       }
     }
 
+    const baselineIds = new Set<string>();
+    const outBaselines = (Array.isArray(raw.baselines) ? raw.baselines : [])
+      .map((b, i) => normalizeBaseline(b, baselineIds, `当初計画${i + 1}件目`))
+      .filter((b) => projectIds.has(b.projectId));
+
     return {
       ok: true,
       value: {
+        baselines: outBaselines,
+        taskHistory: normalizeHistory(raw.taskHistory, outTasks, today),
         members: outMembers,
         projects: outProjects,
         teams: outTeams,

@@ -11,6 +11,7 @@ import { getMemberFullName } from "@/lib/member";
 import { toIsoDate } from "@/lib/dates";
 import { getForecastDate, getTaskVariance } from "@/lib/variance";
 import { ActualEntryForm } from "@/components/task/ActualEntryForm";
+import { HandoverDialog } from "@/components/task/HandoverDialog";
 import { PlacementRow } from "@/components/task/PlacementRow";
 import { ProgressControl } from "@/components/task/ProgressControl";
 import { VarianceSummary } from "@/components/task/VarianceSummary";
@@ -42,6 +43,7 @@ export function TaskPlacementDialog({ task, onClose, onEdit }: Props) {
   const { projects, members, addPlacement, removeTask } = usePlannerStore();
   const today = toIsoDate(new Date());
   const [rowError, setRowError] = useState("");
+  const [handoverOpen, setHandoverOpen] = useState(false);
 
   const assignedMembers = members.filter((m) => task.memberIds?.includes(m.id));
 
@@ -94,6 +96,11 @@ export function TaskPlacementDialog({ task, onClose, onEdit }: Props) {
                 {getMemberFullName(m)}
               </Badge>
             ))
+          )}
+          {assignedMembers.length > 0 && task.workStatus !== "done" && (
+            <Button variant="outline" size="xs" onClick={() => setHandoverOpen(true)}>
+              担当を引き継ぐ
+            </Button>
           )}
           <span>期限: <strong>{format(parseISO(task.deadline), "M月d日(E)", { locale: ja })}</strong></span>
           <span>総工数: <strong>{task.estimatedHours}h</strong></span>
@@ -184,6 +191,10 @@ export function TaskPlacementDialog({ task, onClose, onEdit }: Props) {
             </div>
           )}
         </div>
+
+        {handoverOpen && (
+          <HandoverDialog task={task} today={today} onClose={() => setHandoverOpen(false)} />
+        )}
 
         {/* Footer */}
         <div className="flex justify-between pt-1">

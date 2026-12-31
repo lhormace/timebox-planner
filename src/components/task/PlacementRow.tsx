@@ -15,7 +15,7 @@ type Props = {
 };
 
 export function PlacementRow({ task, placement: p, today, onError }: Props) {
-  const { members, removePlacement, recordActual, clearActual, setPlacementHours } =
+  const { members, removePlacement, recordActual, clearActual, setPlacementHours, movePlacement } =
     usePlannerStore();
   const member = members.find((m) => m.id === p.memberId);
   const name = member ? getMemberFullName(member) : "不明";
@@ -68,7 +68,27 @@ export function PlacementRow({ task, placement: p, today, onError }: Props) {
           className="h-2 w-2 flex-shrink-0 rounded-full"
           style={{ backgroundColor: member?.color }}
         />
-        {name} ・ {date}
+        <select
+          aria-label={`${date}の担当者`}
+          value={p.memberId}
+          onChange={(e) => {
+            const result = movePlacement({
+              taskId: task.id,
+              date: p.date,
+              fromId: p.memberId,
+              toId: e.target.value,
+            });
+            onError(result.ok ? "" : result.message);
+          }}
+          className="cursor-pointer rounded border border-transparent bg-transparent hover:border-gray-300"
+        >
+          {members
+            .filter((m) => !m.archivedAt || m.id === p.memberId)
+            .map((m) => (
+              <option key={m.id} value={m.id}>{getMemberFullName(m)}</option>
+            ))}
+        </select>
+        ・ {date}
       </span>
       <div className="ml-auto flex items-center gap-2">
         {unrecorded && <span className="text-[10px] text-amber-600">未入力</span>}

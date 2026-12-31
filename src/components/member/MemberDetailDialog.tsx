@@ -4,6 +4,7 @@ import { format, parseISO } from "date-fns";
 import { ja } from "date-fns/locale";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import { Member } from "@/types";
+import { toIsoDate } from "@/lib/dates";
 import { getMemberFullName } from "@/lib/member";
 import { getCompletionDate, getPlacedHours, getTaskStatus, TASK_STATUS_LABEL } from "@/lib/planner";
 import { getMemberVariance } from "@/lib/projectFinance";
@@ -102,7 +103,7 @@ export function MemberDetailDialog({ member, onClose }: Props) {
             )}
             {sortedTasks.map((t) => {
               const project = projects.find((p) => p.id === t.projectId);
-              const status = getTaskStatus(t);
+              const status = getTaskStatus(t, toIsoDate(new Date()));
               const placed = getPlacedHours(t);
               const completion = getCompletionDate(t);
               return (

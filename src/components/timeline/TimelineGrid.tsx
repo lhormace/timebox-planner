@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState, useEffect, useCallback } from "react";
-import { addDays, format, isSameDay, parseISO, isAfter } from "date-fns";
+import { addDays, format, parseISO, isAfter } from "date-fns";
 import { ja } from "date-fns/locale";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import { Task } from "@/types";
 import { cn } from "@/lib/utils";
-import { taskBlockStyle, complementaryColor } from "@/lib/taskStyle";
+import { layoutBlock, layoutRow } from "@/lib/blockLayout";
+import { roundHours } from "@/lib/dates";
+import { PlacementBlock } from "@/components/timeline/PlacementBlock";
 import { businessDayTarget, FIT_TO_SCREEN_DAY_CAP } from "@/lib/viewRange";
 import { isNonWorkingDay, getDayColor } from "@/lib/calendar";
 import { getMemberFullName } from "@/lib/member";
@@ -72,22 +74,13 @@ export function TimelineGrid({
     addPlacement(d.taskId, { memberId, date: dateStr, hours: d.hours });
   }, [addPlacement]);
 
-  const getTasksForCell = (memberId: string, date: Date) =>
-    tasks.filter(
-      (t) =>
-        t.memberIds?.includes(memberId) &&
-        t.placements.some((p) => p.memberId === memberId && isSameDay(parseISO(p.date), date))
-    );
-
-  const getHoursForCell = (memberId: string, date: Date): number =>
-    tasks
-      .filter((t) => t.memberIds?.includes(memberId))
-      .reduce((sum, t) => {
-        const p = t.placements.find(
-          (p) => p.memberId === memberId && isSameDay(parseISO(p.date), date)
-        );
-        return sum + (p?.hours ?? 0);
-      }, 0);
+  // The member's tasks and placements on one day.
+  const getCell = (memberId: string, date: string) =>
+    tasks.flatMap((task) => {
+      if (!task.memberIds?.includes(memberId)) return [];
+      const placement = task.placements.find((p) => p.memberId === memberId && p.date === date);
+      return placement ? [{ task, placement }] : [];
+    });
 
   const isOverDeadline = (task: Task, date: Date) =>
     isAfter(date, parseISO(task.deadline));
@@ -152,7 +145,10 @@ export function TimelineGrid({
           </tr>
         </thead>
         <tbody>
-          {members.filter((m) => !m.archivedAt).map((member) => (
+          {members.filter((m) => !m.archivedAt).map((member) => {
+            const cells = days.map((d) => getCell(member.id, format(d, "yyyy-MM-dd")));
+            const row = layoutRow(cells.map((cell) => cell.map((c) => c.placement)));
+            return (
             <tr key={member.id}>
               <td className="sticky left-0 z-10 bg-white border border-gray-200 px-3 py-1">
                 <div className="flex items-center gap-2 min-w-0">
@@ -170,12 +166,16 @@ export function TimelineGrid({
                   </div>
                 </div>
               </td>
-              {days.map((d) => {
+              {days.map((d, dayIndex) => {
                 const dateStr = format(d, "yyyy-MM-dd");
                 const nonWorking = isNonWorkingDay(d, settings);
                 const dayColor = getDayColor(d, settings);
-                const usedHours = getHoursForCell(member.id, d);
-                const cellTasks = getTasksForCell(member.id, d);
+                const cell = cells[dayIndex];
+                const usedHours = roundHours(cell.reduce((s, c) => s + c.placement.hours, 0));
+                const actualHours = roundHours(
+                  cell.reduce((s, c) => s + (c.placement.actualHours ?? 0), 0)
+                );
+                const hasActual = cell.some((c) => c.placement.actualHours !== undefined);
                 const isOver = usedHours > HOURS_PER_DAY;
                 const isDragTarget = dragging?.memberId === member.id;
 
@@ -183,7 +183,7 @@ export function TimelineGrid({
                   <td
                     key={dateStr}
                     className={cn(
-                      "border border-gray-200 p-0 align-top h-28 transition-colors relative",
+                      "border border-gray-200 p-0 align-top transition-colors relative",
                       !dragging && "cursor-pointer hover:bg-blue-50",
                       isDragTarget && "cursor-crosshair hover:bg-indigo-50",
                       dayColor === "saturday" && "bg-blue-50/40",
@@ -191,81 +191,65 @@ export function TimelineGrid({
                       dayColor === "normal" && nonWorking && "bg-gray-50",
                       isOver && "bg-red-50"
                     )}
+                    style={{ height: row.heightPx }}
                     onClick={() => !dragging && onCellClick(member.id, dateStr)}
                     onMouseEnter={() => handleCellEnter(member.id, dateStr)}
                   >
                     <div className="absolute inset-0 flex flex-col-reverse overflow-hidden">
-                      {cellTasks.map((task) => {
-                        const placement = task.placements.find(
-                          (p) => p.memberId === member.id && isSameDay(parseISO(p.date), d)
-                        );
-                        const hours = placement?.hours ?? 0;
-                        const heightPct = Math.min((hours / HOURS_PER_DAY) * 100, 100);
+                      {cell.map(({ task, placement }) => {
+                        const layout = layoutBlock(placement);
+                        const hours = placement.hours;
                         const project = projects.find((p) => p.id === task.projectId);
-                        const blockColor = task.color ?? project?.color ?? "#6366f1";
-                        const overDl = isOverDeadline(task, d);
                         const isThisDragging = dragging?.taskId === task.id;
+                        const name = `${project?.name ?? ""}－${task.title}`;
                         return (
-                          <div
+                          <PlacementBlock
                             key={task.id}
-                            className={cn(
-                              "w-full flex flex-col items-start justify-start px-1 pt-0.5 overflow-hidden flex-shrink-0 relative",
-                              !dragging && "cursor-pointer hover:brightness-90 active:brightness-75",
-                              isThisDragging && "cursor-crosshair brightness-110 ring-2 ring-white ring-inset",
-                              overDl && "outline outline-1 outline-red-500 outline-offset-[-1px]"
-                            )}
-                            style={{
-                              ...taskBlockStyle(blockColor, task.texture),
-                              height: `${heightPct}%`,
-                            }}
+                            layout={layout}
+                            color={task.color ?? project?.color ?? "#6366f1"}
+                            texture={task.texture}
+                            projectName={project?.name ?? ""}
+                            taskTitle={task.title}
                             title={
                               dragging
-                                ? `ドラッグして延伸中: ${project?.name ?? ""}－${task.title}`
-                                : `${project?.name ?? ""}－${task.title} (${hours}h${
-                                    placement?.actualHours !== undefined ? ` / 実績${placement.actualHours}h` : ""
-                                  }) — ドラッグ: 延伸 / クリック: 配置管理`
+                                ? `ドラッグして延伸中: ${name}`
+                                : `${name} (${layout.label}) — ${hours > 0 ? "ドラッグ: 延伸 / " : ""}クリック: 配置管理`
                             }
+                            className={cn(
+                              !dragging && "cursor-pointer hover:brightness-90 active:brightness-75",
+                              isThisDragging && "cursor-crosshair brightness-110 ring-2 ring-white ring-inset",
+                              isOverDeadline(task, d) && "outline outline-1 outline-red-500 outline-offset-[-1px]"
+                            )}
                             onMouseDown={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
-                              startDrag(task.id, member.id, hours);
+                              // Unplanned work has no plan to extend.
+                              if (hours > 0) startDrag(task.id, member.id, hours);
                             }}
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!dragging) onTaskClick(task.id);
                             }}
-                          >
-                            {placement?.actualHours !== undefined && hours > 0 && (
-                              <div
-                                className="absolute inset-y-0 left-0 z-0"
-                                style={{
-                                  width: `${Math.min(100, (placement.actualHours / hours) * 100)}%`,
-                                  backgroundColor: complementaryColor(blockColor),
-                                  opacity: 0.45,
-                                }}
-                              />
-                            )}
-                            <span className="relative z-10 w-full text-[9px] text-white/80 leading-tight truncate">
-                              {project?.name}
-                            </span>
-                            <span className="relative z-10 w-full text-[10px] text-white leading-tight truncate">
-                              {task.title} {hours}h
-                            </span>
-                          </div>
+                          />
                         );
                       })}
                     </div>
+                    <div
+                      className="pointer-events-none absolute inset-x-0 border-t border-dashed border-gray-400/60"
+                      style={{ bottom: row.capacityLinePx - 1 }}
+                    />
                     <div className={cn(
-                      "absolute bottom-0 right-0.5 text-[9px] z-10",
-                      isOver ? "text-red-600 font-bold" : "text-gray-400"
+                      "absolute bottom-0 right-0.5 text-[9px] z-10 rounded-sm bg-white/80 px-0.5",
+                      isOver || actualHours > HOURS_PER_DAY ? "text-red-600 font-bold" : "text-gray-500"
                     )}>
-                      {usedHours}/{HOURS_PER_DAY}h
+                      {hasActual ? `${actualHours}/${usedHours}h` : `${usedHours}/${HOURS_PER_DAY}h`}
                     </div>
                   </td>
                 );
               })}
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

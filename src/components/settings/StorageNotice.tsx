@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { BACKUP_KEY, isReadOnly } from "@/lib/storage";
+import { useState, useSyncExternalStore } from "react";
+import { BACKUP_KEY, isReadOnly, isSaveFailed, subscribeSaveFailed } from "@/lib/storage";
 import { Button } from "@/components/ui/button";
 
 // Shown when saved data couldn't be converted to the current format.
@@ -7,6 +7,17 @@ export function StorageNotice() {
   const [backup] = useState(() => localStorage.getItem(BACKUP_KEY));
   const [hidden, setHidden] = useState(false);
   const readOnly = isReadOnly();
+  const saveFailed = useSyncExternalStore(subscribeSaveFailed, isSaveFailed, () => false);
+  if (saveFailed) {
+    return (
+      <div role="alert" className="mx-6 my-2 rounded-lg border border-red-300 bg-red-50 px-4 py-2">
+        <p className="text-xs text-red-700">
+          ブラウザに保存できませんでした（保存領域が足りない可能性があります）。
+          「設定」からファイルに保存してください。
+        </p>
+      </div>
+    );
+  }
   if (hidden || (backup === null && !readOnly)) return null;
 
   const download = () => {

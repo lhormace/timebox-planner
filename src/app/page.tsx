@@ -13,10 +13,11 @@ import { MemberDialog } from "@/components/member/MemberDialog";
 import { ProjectDialog } from "@/components/project/ProjectDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { StorageNotice } from "@/components/settings/StorageNotice";
+import { toIsoDate } from "@/lib/dates";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { getCompletionDate, getMemberFinishDate, isAtRisk } from "@/lib/planner";
+import { getCompletionDate, getMemberFinishDate, isAtRisk, isPastDeadline } from "@/lib/planner";
 import { APP_VERSION, COMMIT_DATE } from "@/lib/buildInfo";
 import { VIEW_RANGES, ViewRangeKey } from "@/lib/viewRange";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,8 @@ function Planner() {
     0
   );
   const totalEstimated = tasks.reduce((sum, t) => sum + t.estimatedHours, 0);
-  const atRiskTasks = tasks.filter(isAtRisk);
+  const today = toIsoDate(new Date());
+  const atRiskTasks = tasks.filter((t) => isAtRisk(t, today));
 
   const handleCellClick = (memberId: string, date: string) => {
     setSelectedMemberId(memberId);
@@ -205,7 +207,7 @@ function Planner() {
       {atRiskTasks.length > 0 && (
         <div className="mx-6 mb-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2">
           <p className="text-xs font-semibold text-red-700 mb-1">
-            ⚠ 期限に間に合わない、または未配置のタスク（{atRiskTasks.length}件）
+            ⚠ 期限超過、期限に間に合わない、または未配置のタスク（{atRiskTasks.length}件）
           </p>
           <div className="flex flex-wrap gap-1.5">
             {atRiskTasks.map((t) => {
@@ -222,7 +224,9 @@ function Planner() {
                 >
                   {t.title}（{memberNames || "未定"}）— 期限{" "}
                   {format(parseISO(t.deadline), "M/d", { locale: ja })} /{" "}
-                  {completion
+                  {isPastDeadline(t, today)
+                    ? "期限超過"
+                    : completion
                     ? `完了予定 ${format(parseISO(completion), "M/d", { locale: ja })}`
                     : "未配置"}
                 </button>

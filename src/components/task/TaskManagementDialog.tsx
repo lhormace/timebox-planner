@@ -4,6 +4,7 @@ import { format, parseISO } from "date-fns";
 import { ja } from "date-fns/locale";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import { getCompletionDate, isAtRisk } from "@/lib/planner";
+import { toIsoDate } from "@/lib/dates";
 import { getMemberFullName } from "@/lib/member";
 import {
   Dialog,
@@ -38,7 +39,7 @@ export function TaskManagementDialog({ onClose, onEditTask }: Props) {
             const project = projects.find((p) => p.id === t.projectId);
             const assignedMembers = members.filter((m) => t.memberIds?.includes(m.id));
             const completion = getCompletionDate(t);
-            const atRisk = isAtRisk(t);
+            const atRisk = isAtRisk(t, toIsoDate(new Date()));
             return (
               <div
                 key={t.id}

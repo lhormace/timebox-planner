@@ -51,6 +51,11 @@ describe("status and deletion", () => {
     store.getState().setWorkStatus("t1", "todo", WED);
     expect(first().completedOn).toBeUndefined();
   });
+  it("can drop the rest of the plan when done early", () => {
+    store.setState({ tasks: [task({ placements: examplePlacements() })] });
+    store.getState().setWorkStatus("t1", "done", WED, { removeLeftover: true });
+    expect(first().placements.map((p) => p.date)).toEqual([MON, TUE, WED]);
+  });
   it("deletes a project's tasks with it", () => {
     store.getState().removeProject("p1");
     expect(store.getState().tasks).toEqual([]);

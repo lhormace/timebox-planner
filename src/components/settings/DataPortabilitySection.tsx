@@ -6,13 +6,17 @@ import { buildExport, exportFileName, parseImport, PlannerData } from "@/lib/dat
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
+// Far above what the browser can store; reading more would only freeze the page.
+const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+
 const JSON_ACCEPT = {
   description: "JSON",
   accept: { "application/json": [".json"] },
 };
 
 export function DataPortabilitySection() {
-  const { members, projects, teams, tasks, settings, loadData } = usePlannerStore();
+  const { members, projects, teams, tasks, settings, baselines, taskHistory, loadData } =
+    usePlannerStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fileHandleRef = useRef<FileSystemFileHandle | null>(null);
   const [linkedFileName, setLinkedFileName] = useState<string | null>(null);
@@ -21,7 +25,15 @@ export function DataPortabilitySection() {
   const supportsFileSystemAccess =
     typeof window !== "undefined" && typeof window.showSaveFilePicker === "function";
 
-  const currentData: PlannerData = { members, projects, teams, tasks, settings };
+  const currentData: PlannerData = {
+    members,
+    projects,
+    teams,
+    tasks,
+    settings,
+    baselines,
+    taskHistory,
+  };
 
   const writeToBlob = () => {
     const blob = new Blob([JSON.stringify(buildExport(currentData), null, 2)], {
@@ -82,7 +94,7 @@ export function DataPortabilitySection() {
       try {
         const [handle] = await window.showOpenFilePicker!({ types: [JSON_ACCEPT] });
         const file = await handle.getFile();
-        applyImport(await file.text());
+        if (!(await importFile(file))) return;
         fileHandleRef.current = handle;
         setLinkedFileName(handle.name);
       } catch (e) {
@@ -96,8 +108,18 @@ export function DataPortabilitySection() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    applyImport(await file.text());
+    await importFile(file);
   };
+
+  // False if the file was refused before reading it.
+  async function importFile(file: File) {
+    if (file.size > MAX_IMPORT_BYTES) {
+      setError("ファイルが大きすぎます（10MBまで）");
+      return false;
+    }
+    applyImport(await file.text());
+    return true;
+  }
 
   return (
     <div className="grid gap-2">

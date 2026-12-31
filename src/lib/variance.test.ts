@@ -48,6 +48,22 @@ describe("forecast hours", () => {
   });
 });
 
+describe("margin", () => {
+  it("is not lowered by days that were placed again", () => {
+    // 8h planned, 5h worked, the missing 3h placed again.
+    const t = task({
+      estimatedHours: 8,
+      placements: [
+        { memberId: "a", date: MON, hours: 8, actualHours: 5 },
+        { memberId: "a", date: TUE, hours: 3, actualHours: 3 },
+      ],
+      workStatus: "done",
+    });
+    const f = getProjectFinance([t], members, { ...project, budgetJpy: 50000 }, WED);
+    expect([f.cost, f.forecastCost, f.margin, f.breakEven]).toEqual([55000, 40000, 10000, true]);
+  });
+});
+
 describe("edge cases", () => {
   it("shows no value instead of 0 when nothing is recorded", () => {
     const v = getTaskVariance(task({ estimatedHours: 0 }), WED);

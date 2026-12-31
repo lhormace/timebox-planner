@@ -115,7 +115,6 @@ export type ProjectFinance = {
   meetsTarget: boolean | undefined; // marginRate >= targetMarginRate
   actualCost: number;
   forecastCost: number;
-  forecastMarginRate: number | undefined;
 };
 
 export function getProjectFinance(
@@ -124,17 +123,18 @@ export function getProjectFinance(
   project: Project,
   today: string
 ): ProjectFinance {
+  // Margins use the forecast, not the placed hours: days that didn't go to
+  // plan stay placed and are placed again, which would count them twice.
   const cost = getProjectCost(tasks, members, project.id);
+  const actualCost = getActualCost(tasks, members, project.id);
+  const forecastCost = getForecastCost(tasks, members, project.id, today);
   const budget = project.budgetJpy;
-  const margin = budget !== undefined ? budget - cost : undefined;
+  const margin = budget !== undefined ? budget - forecastCost : undefined;
   const marginRate = budget !== undefined && budget !== 0 ? (margin! / budget) * 100 : undefined;
-  const breakEven = budget !== undefined ? cost <= budget : undefined;
+  const breakEven = budget !== undefined ? forecastCost <= budget : undefined;
   const targetMarginRate = project.targetMarginRate;
   const meetsTarget =
     marginRate !== undefined && targetMarginRate !== undefined ? marginRate >= targetMarginRate : undefined;
-  const actualCost = getActualCost(tasks, members, project.id);
-  const forecastCost = getForecastCost(tasks, members, project.id, today);
-  const forecastMarginRate = budget ? ((budget - forecastCost) / budget) * 100 : undefined;
   return {
     cost,
     budget,
@@ -145,7 +145,6 @@ export function getProjectFinance(
     meetsTarget,
     actualCost,
     forecastCost,
-    forecastMarginRate,
   };
 }
 
@@ -154,7 +153,7 @@ export type ProjectMemberBreakdown = {
   plannedHours: number;
   actualHours: number | undefined; // undefined when nothing recorded yet
   plannedRecorded: number; // planned hours of the placements that have actuals
-  cost: number; // based on planned hours, same basis as getProjectCost
+  cost: number; // based on the hours actually worked
 };
 
 // Per-member workload within a single project — who's doing how much, and
@@ -182,7 +181,7 @@ export function getProjectMemberBreakdown(
     const actualHours =
       recorded.length > 0 ? recorded.reduce((s, p) => s + (p.actualHours ?? 0), 0) : undefined;
     const plannedRecorded = recorded.reduce((s, p) => s + p.hours, 0);
-    const cost = member.dailyRateJpy ? (plannedHours / 8) * member.dailyRateJpy : 0;
+    const cost = ((actualHours ?? 0) / 8) * (member.dailyRateJpy ?? 0);
     rows.push({ member, plannedHours, actualHours, plannedRecorded, cost });
   }
   return rows.sort((a, b) => b.plannedHours - a.plannedHours);
