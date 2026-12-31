@@ -139,14 +139,14 @@ function Planner() {
       </header>
 
       {/* Navigation */}
-      <div className="bg-white border-b border-gray-200 px-6 py-2 flex items-center gap-3">
+      <div className="bg-white border-b border-gray-200 px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button variant="outline" size="sm" onClick={() => setStartDate((d) => subDays(d, rangeDays))}>
           ← 過去へ
         </Button>
         <Button variant="outline" size="sm" onClick={() => setStartDate(startOfToday())}>
           今日
         </Button>
-        <span className="text-sm text-gray-600 font-medium">
+        <span className="text-sm text-gray-600 font-medium whitespace-nowrap">
           {format(startDate, "yyyy年M月d日")} 〜
         </span>
         <Button variant="outline" size="sm" onClick={() => setStartDate((d) => addDays(d, rangeDays))}>
@@ -175,7 +175,7 @@ function Planner() {
             onChange={(e) => setBusinessDaysOnly(e.target.checked)}
             className="w-4 h-4 accent-indigo-500 cursor-pointer"
           />
-          <span className="text-sm text-gray-600">営業日のみ表示</span>
+          <span className="text-sm text-gray-600 whitespace-nowrap">営業日のみ表示</span>
         </label>
       </div>
 
