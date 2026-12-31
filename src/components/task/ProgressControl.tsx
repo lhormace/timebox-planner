@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { usePlannerStore } from "@/store/usePlannerStore";
-import { roundHours } from "@/lib/dates";
-import { getLeftoverPlacements } from "@/lib/planner";
 import { validateProgress } from "@/lib/validation";
 import { Task } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useChangeStatus, WorkStatusSelect } from "@/components/task/WorkStatusSelect";
 
 export function ProgressControl({ task, today }: { task: Task; today: string }) {
-  const { setProgress, setWorkStatus } = usePlannerStore();
+  const { setProgress } = usePlannerStore();
+  const changeStatus = useChangeStatus(today);
   const [error, setError] = useState("");
   const done = task.workStatus === "done";
   const value = done ? 100 : task.progressPct;
@@ -26,23 +26,13 @@ export function ProgressControl({ task, today }: { task: Task; today: string }) 
 
   const toggleDone = () => {
     const hasActual = task.placements.some((p) => p.actualHours !== undefined);
-    if (done) {
-      setWorkStatus(task.id, hasActual ? "doing" : "todo", today);
-      return;
-    }
-    const leftover = getLeftoverPlacements(task, today);
-    const hours = roundHours(leftover.reduce((s, p) => s + p.hours, 0));
-    const removeLeftover =
-      leftover.length > 0 &&
-      confirm(
-        `明日以降の予定が${leftover.length}件（${hours}h）残っています。削除しますか？\n「キャンセル」を選ぶと、予定を残したまま完了にします。`
-      );
-    setWorkStatus(task.id, "done", today, { removeLeftover });
+    changeStatus(task, done ? (hasActual ? "doing" : "todo") : "done");
   };
 
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
+        <WorkStatusSelect task={task} today={today} />
         <span className="text-xs text-gray-600">進捗率</span>
         <input
           type="range"

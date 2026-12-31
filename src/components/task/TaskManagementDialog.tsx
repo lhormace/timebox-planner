@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { WorkStatusSelect } from "@/components/task/WorkStatusSelect";
 
 type Props = {
   onClose: () => void;
@@ -83,6 +84,7 @@ export function TaskManagementDialog({ onClose, onEditTask }: Props) {
                   </div>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
+                  <WorkStatusSelect task={t} today={toIsoDate(new Date())} />
                   <button
                     onClick={() => onEditTask(t.id)}
                     className="text-gray-400 hover:text-indigo-500 text-xs px-1.5 py-1 transition-colors"

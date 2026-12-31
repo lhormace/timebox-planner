@@ -64,7 +64,7 @@ export function buildReportRows(
     ["見込み原価(円)", Math.round(finance.forecastCost)],
   ];
   const taskRows = [
-    ["タスク名", "担当者", "見積時間(h)", "配置時間(h)", "期限", "完了予定日", "状況", "期間内か", "実績(h)", "消化率(%)", "進捗率(%)", "完了見込み(h)", "見積との差(h)"],
+    ["タスク名", "担当者", "見積時間(h)", "配置時間(h)", "期限", "完了予定日", "ステータス", "状況", "期間内か", "実績(h)", "消化率(%)", "進捗率(%)", "完了見込み(h)", "見積との差(h)"],
     ...projectTasks.map((t) => {
       const assignees = members
         .filter((m) => t.memberIds?.includes(m.id))
@@ -80,6 +80,7 @@ export function buildReportRows(
         getPlacedHours(t),
         dateLabel(t.deadline),
         dateLabel(completion),
+        t.workStatus === "done" ? "完了" : t.workStatus === "todo" ? "未着手" : "処理中",
         t.workStatus === "done" ? "完了" : TASK_STATUS_LABEL[status],
         isTaskWithinProjectWindow(t, project) ? "期間内" : "期間外",
         v.actual,

@@ -58,7 +58,7 @@ export function getMemberFinishDate(tasks: Task[], memberId: string): string | u
 export type TaskStatus = "not_started" | "in_progress" | "on_track" | "overdue";
 
 export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
-  not_started: "未着手",
+  not_started: "未配置",
   in_progress: "配置中",
   on_track: "予定通り",
   overdue: "遅延",

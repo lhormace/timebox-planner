@@ -115,7 +115,7 @@ export function MemberDetailDialog({ member, onClose }: Props) {
                     />
                     <span className="text-sm font-medium text-gray-800 truncate flex-1">{t.title}</span>
                     <Badge variant={STATUS_VARIANT[status]} className="text-[10px] flex-shrink-0">
-                      {TASK_STATUS_LABEL[status]}
+                      {t.workStatus === "done" ? "完了" : TASK_STATUS_LABEL[status]}
                     </Badge>
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-1 mt-0.5 text-[11px] text-gray-500">
