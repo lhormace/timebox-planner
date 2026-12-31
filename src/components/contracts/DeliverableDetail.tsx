@@ -217,7 +217,7 @@ export function DeliverableDetail({ deliverable, today }: { deliverable: Deliver
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {testTask ? (
-          <span className="text-gray-600">試験のタスク「{testTask.title}」（タスク管理で見積と担当者を入力して配置します）</span>
+          <span className="text-gray-600">試験のタスク「{testTask.title}」（タスク管理の画面で見積と担当者を入力して配置します）</span>
         ) : (
           <Button size="sm" variant="outline" onClick={() => run(data.createTestTask(deliverable.id))}>
             試験のタスクを作る

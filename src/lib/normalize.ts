@@ -232,7 +232,11 @@ function normalizeTask(input: unknown, seen: Set<string>, where: string): Task {
 function normalizeSettings(input: unknown): PlannerSettings {
   const raw = record(input, "設定");
   const month = optionalNumber(raw.fiscalYearStartMonth);
+  const reminder = Array.isArray(raw.reminderDaysBefore)
+    ? raw.reminderDaysBefore.filter((v): v is number => Number.isInteger(v) && (v as number) >= 0)
+    : undefined;
   return {
+    ...(reminder && { reminderDaysBefore: reminder }),
     weekendDays: Array.isArray(raw.weekendDays)
       ? raw.weekendDays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6)
       : [0, 6],

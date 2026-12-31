@@ -96,6 +96,8 @@ export type PlannerSettings = {
   holidays: string[];
   // 1-12; the calendar month the fiscal year starts on (e.g. 4 = April).
   fiscalYearStartMonth: number;
+  // Days before a deadline to be reminded; unset means 3 days before and on the day.
+  reminderDaysBefore?: number[];
 };
 
 // A frozen copy of a project's plan, to compare later plans against.

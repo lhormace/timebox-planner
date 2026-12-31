@@ -1,5 +1,11 @@
 "use client";
 
+import { Textarea } from "@/components/ui/textarea";
+import { WorkStatusSelect } from "@/components/task/WorkStatusSelect";
+import { toIsoDate } from "@/lib/dates";
+import { parseDays } from "@/lib/reminder";
+import { PRIORITY_LABEL } from "@/lib/taskSearch";
+import { Priority } from "@/types";
 import { useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { usePlannerStore } from "@/store/usePlannerStore";
@@ -38,6 +44,10 @@ type Props = {
   onClose: () => void;
 };
 
+const parseTags = (text: string) => [
+  ...new Set(text.split(/[,、，]/).map((t) => t.trim()).filter(Boolean)),
+];
+
 export function TaskDialog({ open, task, onClose }: Props) {
   const { tasks, members, projects, phases, addTask, updateTask } = usePlannerStore();
   const isEdit = !!task;
@@ -53,6 +63,11 @@ export function TaskDialog({ open, task, onClose }: Props) {
   const [color, setColor] = useState(task?.color ?? randomTaskColor());
   const [texture, setTexture] = useState(task?.texture ?? randomTaskTexture());
   const [error, setError] = useState("");
+  const [priority, setPriority] = useState<Priority>(task?.priority ?? "medium");
+  const [description, setDescription] = useState(task?.description ?? "");
+  const [tags, setTags] = useState(task?.tags.join(", ") ?? "");
+  const [remind, setRemind] = useState(task?.reminderDaysBefore?.length !== 0);
+  const [remindDays, setRemindDays] = useState(task?.reminderDaysBefore?.join(", ") ?? "");
 
   // A closed project takes no new work, but a task in it can still be edited.
   const choices = projects.filter((p) => !p.closedOn || p.id === task?.projectId);
@@ -91,6 +106,13 @@ export function TaskDialog({ open, task, onClose }: Props) {
       setError("同じプロジェクト内に同じ名前のタスクが既に存在します");
       return;
     }
+    // Blank days mean the default from the settings; an empty list means none.
+    const extras = {
+      priority,
+      description: description.trim() || undefined,
+      tags: parseTags(tags),
+      reminderDaysBefore: !remind ? [] : parseDays(remindDays),
+    };
     if (isEdit && task) {
       updateTask(task.id, {
         title,
@@ -101,6 +123,7 @@ export function TaskDialog({ open, task, onClose }: Props) {
         color,
         texture,
         phaseId: chosenPhase || undefined,
+        ...extras,
       });
     } else {
       addTask({
@@ -111,8 +134,7 @@ export function TaskDialog({ open, task, onClose }: Props) {
         deadline,
         placements: [],
         workStatus: "todo",
-        priority: "medium",
-        tags: [],
+        ...extras,
         color,
         texture,
         ...(chosenPhase && { phaseId: chosenPhase }),
@@ -270,6 +292,39 @@ export function TaskDialog({ open, task, onClose }: Props) {
                 onChange={(e) => setDeadline(e.target.value)}
               />
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="grid gap-1.5">
+              <span className="text-sm font-medium">優先度</span>
+              <select className="h-8 rounded-lg border border-input bg-background px-2 text-sm" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+                {Object.entries(PRIORITY_LABEL).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            {task && (
+              <div className="grid gap-1.5">
+                <span className="text-sm font-medium">ステータス（すぐに反映）</span>
+                <WorkStatusSelect task={task} today={toIsoDate(new Date())} />
+              </div>
+            )}
+          </div>
+          <label className="grid gap-1.5">
+            <span className="text-sm font-medium">説明</span>
+            <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </label>
+          <label className="grid gap-1.5">
+            <span className="text-sm font-medium">タグ（「,」で区切る）</span>
+            <Input value={tags} onChange={(e) => setTags(e.target.value)} />
+          </label>
+          <div className="grid gap-1.5">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={remind} onChange={(e) => setRemind(e.target.checked)} />
+              期限を知らせる
+            </label>
+            {remind && (
+              <Input aria-label="期限の何日前に知らせるか" value={remindDays} onChange={(e) => setRemindDays(e.target.value)} placeholder="何日前に知らせるか（空欄は設定の値。例: 7, 1）" />
+            )}
           </div>
           {task && <DependencyEditor task={task} />}
         </div>

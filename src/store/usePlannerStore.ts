@@ -7,11 +7,12 @@ import { Result } from "@/lib/result";
 import { HandoverInput, HandoverPlan, planHandover, planMovePlacement } from "@/lib/handover";
 import { getLeftoverPlacements } from "@/lib/planner";
 import { recordHistory } from "@/lib/history";
+import { ActualEdit, applyEdits, ProgressEdit, validateWeek, WeekError } from "@/lib/timesheet";
 import { planReschedule, RescheduleInput, ReschedulePlan } from "@/lib/reschedule";
 import { createBaseline } from "@/lib/baseline";
 import { canAddDependency, isValidLag } from "@/lib/dependency";
 import { canSetParent, removePhase } from "@/lib/phase";
-import { validateActual } from "@/lib/validation";
+import { validateActual, validateProgress } from "@/lib/validation";
 import { Member, Project, Task, Placement, PlannerSettings, Team, WorkStatus, Baseline, TaskHistory, Dependency, Phase, Milestone } from "@/types";
 import { getJapanHolidaysForYears } from "@/lib/japanHolidays";
 import { emptyContracts, hasContractRecords } from "@/lib/contracts";
@@ -69,6 +70,13 @@ type PlannerStore = ContractData & ContractActions & {
   closeProject: (id: string, today: string) => void;
   reopenProject: (id: string) => void;
   reschedule: (input: RescheduleInput) => Result<ReschedulePlan>;
+  // A week of actuals and progress, saved all at once or not at all.
+  saveWeek: (input: {
+    memberId: string;
+    edits: ActualEdit[];
+    progress: ProgressEdit[];
+    today: string;
+  }) => WeekError[];
   addTask: (task: Task) => void;
   updateTask: (id: string, patch: Partial<Task>) => void;
   removeTask: (id: string) => void;
@@ -254,6 +262,21 @@ export const usePlannerStore = create<PlannerStore>()(
             return open;
           }),
         })),
+
+      saveWeek: ({ memberId, edits, progress, today }) => {
+        const errors = validateWeek(get().tasks, memberId, edits, progress, today);
+        if (errors.length > 0) return errors;
+        set((s) => {
+          let next = { tasks: applyEdits(s.tasks, memberId, edits), taskHistory: s.taskHistory };
+          for (const { taskId, value } of progress) {
+            const result = validateProgress(value);
+            if (!result.ok) continue;
+            next = { ...next, ...changeTask(next, taskId, (t) => ({ ...t, progressPct: result.value })) };
+          }
+          return next;
+        });
+        return [];
+      },
 
       // The preview calls planReschedule too, so the two can't disagree.
       reschedule: (input) => {
@@ -532,7 +555,7 @@ export const usePlannerStore = create<PlannerStore>()(
     {
       name: "timebox-planner",
       storage: plannerStorage,
-      version: 3,
+      version: 4,
       // Saved data of every earlier version arrives here.
       migrate: (persisted) => {
         const result = normalizePlannerData(persisted);

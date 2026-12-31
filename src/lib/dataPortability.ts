@@ -2,7 +2,7 @@ import { normalizePlannerData, PlannerData } from "@/lib/normalize";
 
 export type { PlannerData };
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export type ExportedFile = PlannerData & {
   schemaVersion: typeof SCHEMA_VERSION;

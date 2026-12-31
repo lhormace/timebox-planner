@@ -7,7 +7,7 @@ import { ja } from "date-fns/locale";
 import { TimelineGrid } from "@/components/timeline/TimelineGrid";
 import { TaskDialog } from "@/components/task/TaskDialog";
 import { TaskPlacementDialog } from "@/components/task/TaskPlacementDialog";
-import { TaskManagementDialog } from "@/components/task/TaskManagementDialog";
+import { ReminderBell } from "@/components/notification/ReminderBell";
 import { CellAssignDialog } from "@/components/task/CellAssignDialog";
 import { MemberDialog } from "@/components/member/MemberDialog";
 import { ProjectDialog } from "@/components/project/ProjectDialog";
@@ -50,7 +50,6 @@ function Planner() {
   const [editingTaskId, setEditingTaskId] = useState<string | undefined>();
   const [memberDialogOpen, setMemberDialogOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
-  const [taskManagementOpen, setTaskManagementOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [businessDaysOnly, setBusinessDaysOnly] = useState(false);
   const [projectFilterId, setProjectFilterId] = useState<string | undefined>();
@@ -129,9 +128,12 @@ function Planner() {
           <Button variant="outline" size="sm" onClick={() => setMemberDialogOpen(true)}>
             メンバー管理
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setTaskManagementOpen(true)}>
+          <Link href="/tasks" className={buttonVariants({ variant: "outline", size: "sm" })}>
             タスク管理
-          </Button>
+          </Link>
+          <Link href="/timesheet" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            週の実績入力
+          </Link>
           <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
             設定
           </Button>
@@ -144,6 +146,7 @@ function Planner() {
           <Link href="/help" className={buttonVariants({ variant: "outline", size: "sm" })}>
             ヘルプ
           </Link>
+          <ReminderBell />
           <Button size="sm" onClick={() => setDialogOpen(true)}>
             + タスク追加
           </Button>
@@ -336,15 +339,6 @@ function Planner() {
       {memberDialogOpen && <MemberDialog onClose={() => setMemberDialogOpen(false)} />}
       {projectDialogOpen && <ProjectDialog onClose={() => setProjectDialogOpen(false)} />}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
-      {taskManagementOpen && (
-        <TaskManagementDialog
-          onClose={() => setTaskManagementOpen(false)}
-          onEditTask={(taskId) => {
-            setEditingTaskId(taskId);
-            setTaskManagementOpen(false);
-          }}
-        />
-      )}
     </div>
   );
 }

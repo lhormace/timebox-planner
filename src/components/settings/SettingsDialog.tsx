@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { DEFAULT_REMINDER_DAYS, parseDays } from "@/lib/reminder";
 import { DataPortabilitySection } from "@/components/settings/DataPortabilitySection";
 
 const WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
@@ -33,6 +34,9 @@ type Props = { onClose: () => void };
 export function SettingsDialog({ onClose }: Props) {
   const { settings, updateSettings, addHoliday, removeHoliday } = usePlannerStore();
   const [newHoliday, setNewHoliday] = useState("");
+  const [remindDays, setRemindDays] = useState(
+    (settings.reminderDaysBefore ?? DEFAULT_REMINDER_DAYS).join(", ")
+  );
 
   const toggleWeekendDay = (dow: number) => {
     const next = settings.weekendDays.includes(dow)
@@ -134,6 +138,16 @@ export function SettingsDialog({ onClose }: Props) {
               </SelectContent>
             </Select>
           </div>
+
+          <label className="grid gap-1.5">
+            <span className="text-sm font-medium">お知らせ：期限の何日前に知らせるか</span>
+            <Input
+              value={remindDays}
+              onChange={(e) => setRemindDays(e.target.value)}
+              onBlur={() => updateSettings({ reminderDaysBefore: parseDays(remindDays) ?? [] })}
+            />
+            <span className="text-xs text-gray-400">「,」で区切ります。0は当日です。空欄にすると、期限のお知らせを出しません。</span>
+          </label>
 
           <div className="border-t pt-4">
             <DataPortabilitySection />
