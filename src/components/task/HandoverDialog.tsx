@@ -21,7 +21,7 @@ export function HandoverDialog({
   today: string;
   onClose: () => void;
 }) {
-  const { tasks, members, handOver } = usePlannerStore();
+  const { tasks, members, settings, handOver } = usePlannerStore();
   const sources = members.filter((m) => task.memberIds?.includes(m.id));
   const [fromId, setFromId] = useState(sources[0]?.id ?? "");
   const [toId, setToId] = useState("");
@@ -29,7 +29,7 @@ export function HandoverDialog({
   const [splitPartial, setSplitPartial] = useState(true);
   const targets = members.filter((m) => !m.archivedAt && m.id !== fromId);
   const input = { taskId: task.id, fromId, toId, startDate, splitPartial };
-  const plan = toId ? planHandover(tasks, members, input) : undefined;
+  const plan = toId ? planHandover(tasks, members, input, settings) : undefined;
   const remaining = task.placements.filter(
     (p) => p.memberId === fromId && p.actualHours !== undefined
   );

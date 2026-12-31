@@ -22,6 +22,13 @@ import {
 } from "@/components/ui/select";
 import { MemberDetailDialog } from "@/components/member/MemberDetailDialog";
 import { TeamDialog } from "@/components/team/TeamDialog";
+import {
+  CapacityEditor,
+  CapacityForm,
+  fromCapacityForm,
+  isValidCapacity,
+  toCapacityForm,
+} from "@/components/member/CapacityEditor";
 import { Team } from "@/types";
 
 const PRESET_COLORS = [
@@ -39,7 +46,7 @@ type FormState = {
   teamId: string;
   dailyRateJpy: string;
   color: string;
-};
+} & CapacityForm;
 
 const emptyForm = (color: string): FormState => ({
   lastName: "",
@@ -50,6 +57,7 @@ const emptyForm = (color: string): FormState => ({
   teamId: "",
   dailyRateJpy: "",
   color,
+  ...toCapacityForm(),
 });
 
 function MemberForm({
@@ -116,6 +124,7 @@ function MemberForm({
         onChange={(e) => onChange({ dailyRateJpy: e.target.value })}
         placeholder="人日単価（円、任意）"
       />
+      <CapacityEditor form={form} onChange={onChange} />
       <div className="flex flex-wrap gap-1.5">
         {PRESET_COLORS.map((c) => (
           <button
@@ -155,7 +164,7 @@ export function MemberDialog({ onClose }: Props) {
   const [teamDialogOpen, setTeamDialogOpen] = useState(false);
 
   const handleAdd = () => {
-    if (!form.lastName.trim() && !form.firstName.trim()) return;
+    if ((!form.lastName.trim() && !form.firstName.trim()) || !isValidCapacity(form)) return;
     addMember({
       id: uuidv4(),
       lastName: form.lastName.trim(),
@@ -166,6 +175,7 @@ export function MemberDialog({ onClose }: Props) {
       teamId: form.teamId || undefined,
       dailyRateJpy: form.dailyRateJpy ? Number(form.dailyRateJpy) : undefined,
       color: form.color,
+      ...fromCapacityForm(form),
     });
     setForm(emptyForm(PRESET_COLORS[members.length % PRESET_COLORS.length]));
   };
@@ -181,6 +191,7 @@ export function MemberDialog({ onClose }: Props) {
       teamId: m.teamId ?? "",
       dailyRateJpy: m.dailyRateJpy !== undefined ? String(m.dailyRateJpy) : "",
       color: m.color,
+      ...toCapacityForm(m),
     });
   };
 
@@ -196,6 +207,7 @@ export function MemberDialog({ onClose }: Props) {
 
   const saveEdit = () => {
     if (!editingId || (!editForm.lastName.trim() && !editForm.firstName.trim())) return;
+    if (!isValidCapacity(editForm)) return;
     updateMember(editingId, {
       lastName: editForm.lastName.trim(),
       firstName: editForm.firstName.trim(),
@@ -205,6 +217,7 @@ export function MemberDialog({ onClose }: Props) {
       teamId: editForm.teamId || undefined,
       dailyRateJpy: editForm.dailyRateJpy ? Number(editForm.dailyRateJpy) : undefined,
       color: editForm.color,
+      ...fromCapacityForm(editForm),
     });
     setEditingId(undefined);
   };
@@ -212,7 +225,7 @@ export function MemberDialog({ onClose }: Props) {
   return (
     <>
       <Dialog open onOpenChange={onClose}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               メンバー管理
@@ -247,7 +260,7 @@ export function MemberDialog({ onClose }: Props) {
                     <Button
                       size="xs"
                       onClick={saveEdit}
-                      disabled={!editForm.lastName.trim() && !editForm.firstName.trim()}
+                      disabled={(!editForm.lastName.trim() && !editForm.firstName.trim()) || !isValidCapacity(editForm)}
                     >
                       保存
                     </Button>
@@ -327,7 +340,7 @@ export function MemberDialog({ onClose }: Props) {
               <Button
                 className="w-full"
                 onClick={handleAdd}
-                disabled={!form.lastName.trim() && !form.firstName.trim()}
+                disabled={(!form.lastName.trim() && !form.firstName.trim()) || !isValidCapacity(form)}
               >
                 追加
               </Button>

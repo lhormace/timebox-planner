@@ -154,6 +154,60 @@ describe("editing", () => {
   });
 });
 
+describe("schedule", () => {
+  const s = () => store.getState();
+  const two = () => store.setState({ tasks: [task(), task({ id: "t2" })] });
+
+  it("STR-20 adds a link after checking it, and changes its lag", () => {
+    two();
+    expect(s().addDependency("t1", "t2", 400).ok).toBe(false);
+    expect(s().addDependency("t1", "t2", 0).ok).toBe(true);
+    expect(s().addDependency("t2", "t1", 0).ok).toBe(false);
+    s().updateDependencyLag("t1", "t2", 2);
+    s().updateDependencyLag("t1", "t2", -5);
+    expect(s().dependencies).toEqual([{ predecessorId: "t1", successorId: "t2", lagDays: 2 }]);
+    s().removeDependency("t1", "t2");
+    expect(s().dependencies).toEqual([]);
+  });
+  it("STR-21 drops links with their task, and schedule items with their project", () => {
+    two();
+    s().addDependency("t1", "t2", 0);
+    s().removeTask("t2");
+    expect(s().dependencies).toEqual([]);
+    s().addPhase({ id: "f", projectId: "p1", name: "f", sortOrder: 1 });
+    s().addMilestone({ id: "m", projectId: "p1", name: "m", date: MON, kind: "internal" });
+    s().removeProject("p1");
+    expect([s().phases, s().milestones]).toEqual([[], []]);
+  });
+  it("STR-22 edits phases and milestones, and takes a task out when it changes project", () => {
+    expect(s().addPhase({ id: "f", projectId: "p1", name: "f", sortOrder: 1 }).ok).toBe(true);
+    expect(s().addPhase({ id: "g", projectId: "p1", name: "g", sortOrder: 2, parentId: "x" }).ok).toBe(false);
+    s().updatePhase("f", { name: "F" });
+    s().updateTask("t1", { phaseId: "f" });
+    s().updateTask("t1", { title: "x" });
+    expect(first().phaseId).toBe("f");
+    s().updateTask("t1", { projectId: "p2" });
+    expect(first()).not.toHaveProperty("phaseId");
+    s().addMilestone({ id: "m", projectId: "p1", name: "m", date: MON, kind: "internal" });
+    s().updateMilestone("m", { completedOn: WED });
+    expect(s().milestones[0].completedOn).toBe(WED);
+    s().removeMilestone("m");
+    s().removePhase("f");
+    expect([s().phases, s().milestones]).toEqual([[], []]);
+  });
+  it("STR-23 converts version 1 data without losing actuals", async () => {
+    const state = {
+      members: [], projects: [], settings: {},
+      tasks: [{ id: "t9", title: "x", deadline: MON, estimatedHours: 1,
+        placements: [{ memberId: "a", date: MON, hours: 8, actualHours: 7 }] }],
+    };
+    memory.set("timebox-planner", JSON.stringify({ state, version: 1 }));
+    await store.persist.rehydrate();
+    expect(first().placements[0].actualHours).toBe(7);
+    expect(s().dependencies).toEqual([]);
+  });
+});
+
 describe("saved data from before versioning", () => {
   const load = async (tasks: object[]) => {
     const state = { members: [], projects: [], tasks, settings: {} };

@@ -95,7 +95,7 @@ describe("files", () => {
     expect(parseImport(JSON.stringify(buildExport(data)))).toEqual(data);
   });
   it("IMP-02 refuses a file from a newer version", () => {
-    expect(() => parseImport(JSON.stringify({ ...saved(), schemaVersion: 3 }))).toThrow("新しい版");
+    expect(() => parseImport(JSON.stringify({ ...saved(), schemaVersion: 99 }))).toThrow("新しい版");
   });
 });
 
@@ -168,5 +168,65 @@ describe("normalizePlannerData: rules of each field", () => {
       ["p", "当初計画", { "2026-03-02": 8 }],
     ]);
     expect(out.taskHistory).toEqual([entry]);
+  });
+});
+
+describe("normalizePlannerData: schedule and capacity", () => {
+  const task = (id: string, patch = {}) => ({
+    id, title: id, projectId: "p", deadline: "2026-03-06", estimatedHours: 8, ...patch,
+  });
+  const convert = (patch: object) => {
+    const result = normalizePlannerData(
+      {
+        members: [{ id: "a", lastName: "A" }],
+        projects: [{ id: "p", name: "P" }, { id: "q", name: "Q" }],
+        tasks: [task("t1"), task("t2")],
+        settings: {},
+        ...patch,
+      },
+      "2026-03-02"
+    );
+    if (!result.ok) throw new Error(result.message);
+    return result.value;
+  };
+
+  it("NRM-14 starts older data with no links, phases or milestones", () => {
+    const out = convert({});
+    expect([out.dependencies, out.phases, out.milestones]).toEqual([[], [], []]);
+    expect(out.members[0]).not.toHaveProperty("dailyHours");
+  });
+  it("NRM-15 keeps capacity within range only", () => {
+    const [ok] = convert({
+      members: [{ id: "a", lastName: "A", dailyHours: 6, allocationPct: 0,
+        timeOff: [{ date: "2026-03-02", hours: 2 }, { date: "x", hours: 2 }] }],
+    }).members;
+    expect(ok).toMatchObject({ dailyHours: 6, allocationPct: 0, timeOff: [{ date: "2026-03-02", hours: 2 }] });
+    const [bad] = convert({ members: [{ id: "a", lastName: "A", dailyHours: 25, allocationPct: 101 }] }).members;
+    expect(bad).not.toHaveProperty("dailyHours");
+    expect(bad).not.toHaveProperty("allocationPct");
+  });
+  it("NRM-16 drops links to missing tasks or itself, and fixes a bad lag", () => {
+    const link = (predecessorId: string, successorId: string, lagDays = 0) => ({ predecessorId, successorId, lagDays });
+    const out = convert({ dependencies: [link("t1", "t2", 999), link("t1", "gone"), link("t1", "t1")] });
+    expect(out.dependencies).toEqual([link("t1", "t2", 0)]);
+  });
+  it("NRM-17 keeps phases to two levels and one project", () => {
+    const out = convert({
+      phases: [
+        { id: "a", projectId: "p", name: "a" },
+        { id: "b", projectId: "p", name: "b", parentId: "a" },
+        { id: "c", projectId: "p", name: "c", parentId: "b" },
+        { id: "d", projectId: "gone", name: "d" },
+      ],
+      tasks: [task("t1", { phaseId: "b" }), task("t2", { phaseId: "b", projectId: "q" })],
+    });
+    expect(out.phases.map((p) => [p.id, p.parentId])).toEqual([["a", undefined], ["b", "a"], ["c", undefined]]);
+    expect(out.tasks[0].phaseId).toBe("b");
+    expect(out.tasks[1]).not.toHaveProperty("phaseId");
+  });
+  it("NRM-18 keeps readable milestones only", () => {
+    const m = { id: "m", projectId: "p", name: "n", date: "2026-03-06", kind: "x", phaseId: "gone" };
+    const out = convert({ milestones: [m, m, { ...m, id: "n", date: "x" }, { ...m, id: "o", projectId: "gone" }] });
+    expect(out.milestones).toEqual([{ id: "m", projectId: "p", name: "n", date: "2026-03-06", kind: "internal" }]);
   });
 });

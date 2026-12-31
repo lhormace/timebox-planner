@@ -8,8 +8,10 @@ import { HandoverInput, HandoverPlan, planHandover, planMovePlacement } from "@/
 import { getLeftoverPlacements } from "@/lib/planner";
 import { recordHistory } from "@/lib/history";
 import { createBaseline } from "@/lib/baseline";
+import { canAddDependency, isValidLag } from "@/lib/dependency";
+import { canSetParent, removePhase } from "@/lib/phase";
 import { validateActual } from "@/lib/validation";
-import { Member, Project, Task, Placement, PlannerSettings, Team, WorkStatus, Baseline, TaskHistory } from "@/types";
+import { Member, Project, Task, Placement, PlannerSettings, Team, WorkStatus, Baseline, TaskHistory, Dependency, Phase, Milestone } from "@/types";
 import { getJapanHolidaysForYears } from "@/lib/japanHolidays";
 
 type PlannerStore = {
@@ -20,6 +22,18 @@ type PlannerStore = {
   settings: PlannerSettings;
   baselines: Baseline[];
   taskHistory: TaskHistory[];
+  dependencies: Dependency[];
+  phases: Phase[];
+  milestones: Milestone[];
+  addDependency: (predecessorId: string, successorId: string, lagDays: number) => Result<void>;
+  updateDependencyLag: (predecessorId: string, successorId: string, lagDays: number) => void;
+  removeDependency: (predecessorId: string, successorId: string) => void;
+  addPhase: (phase: Phase) => Result<void>;
+  updatePhase: (id: string, patch: Partial<Pick<Phase, "name" | "sortOrder">>) => void;
+  removePhase: (id: string) => void;
+  addMilestone: (milestone: Milestone) => void;
+  updateMilestone: (id: string, patch: Partial<Omit<Milestone, "id">>) => void;
+  removeMilestone: (id: string) => void;
   handOver: (input: HandoverInput) => Result<HandoverPlan>;
   movePlacement: (input: {
     taskId: string;
@@ -72,14 +86,31 @@ type PlannerStore = {
   resetAll: () => void;
   loadData: (
     data: Pick<PlannerStore, "members" | "projects" | "tasks" | "settings"> &
-      Partial<Pick<PlannerStore, "teams" | "baselines" | "taskHistory">>
+      Partial<
+        Pick<
+          PlannerStore,
+          "teams" | "baselines" | "taskHistory" | "dependencies" | "phases" | "milestones"
+        >
+      >
   ) => void;
 };
 
 const initialState: Pick<
   PlannerStore,
-  "members" | "projects" | "teams" | "tasks" | "settings" | "baselines" | "taskHistory"
+  | "members"
+  | "projects"
+  | "teams"
+  | "tasks"
+  | "settings"
+  | "baselines"
+  | "taskHistory"
+  | "dependencies"
+  | "phases"
+  | "milestones"
 > = {
+  dependencies: [],
+  phases: [],
+  milestones: [],
   baselines: [],
   taskHistory: [],
   members: [
@@ -196,6 +227,11 @@ export const usePlannerStore = create<PlannerStore>()(
             tasks: s.tasks.filter((t) => !removed.has(t.id)),
             taskHistory: s.taskHistory.filter((h) => !removed.has(h.taskId)),
             baselines: s.baselines.filter((b) => b.projectId !== id),
+            dependencies: s.dependencies.filter(
+              (d) => !removed.has(d.predecessorId) && !removed.has(d.successorId)
+            ),
+            phases: s.phases.filter((p) => p.projectId !== id),
+            milestones: s.milestones.filter((m) => m.projectId !== id),
           };
         }),
 
@@ -205,15 +241,72 @@ export const usePlannerStore = create<PlannerStore>()(
           taskHistory: recordHistory(s.taskHistory, undefined, task, toIsoDate(new Date())),
         })),
       updateTask: (id, patch) =>
-        set((s) => changeTask(s, id, (t) => ({ ...t, ...patch }))),
+        set((s) =>
+          changeTask(s, id, (t) => {
+            const next = { ...t, ...patch };
+            // A phase belongs to one project.
+            if (next.projectId !== t.projectId && patch.phaseId === undefined) delete next.phaseId;
+            return next;
+          })
+        ),
       removeTask: (id) =>
         set((s) => ({
           tasks: s.tasks.filter((t) => t.id !== id),
           taskHistory: s.taskHistory.filter((h) => h.taskId !== id),
+          dependencies: s.dependencies.filter(
+            (d) => d.predecessorId !== id && d.successorId !== id
+          ),
         })),
 
+      addDependency: (predecessorId, successorId, lagDays) => {
+        const { dependencies, tasks } = get();
+        if (!isValidLag(lagDays)) return { ok: false, message: "間隔は−1〜365の整数で入力してください" };
+        const result = canAddDependency(dependencies, tasks, predecessorId, successorId);
+        if (result.ok) {
+          set((s) => ({
+            dependencies: [...s.dependencies, { predecessorId, successorId, lagDays }],
+          }));
+        }
+        return result;
+      },
+      updateDependencyLag: (predecessorId, successorId, lagDays) =>
+        set((s) =>
+          isValidLag(lagDays)
+            ? {
+                dependencies: s.dependencies.map((d) =>
+                  d.predecessorId === predecessorId && d.successorId === successorId
+                    ? { ...d, lagDays }
+                    : d
+                ),
+              }
+            : s
+        ),
+      removeDependency: (predecessorId, successorId) =>
+        set((s) => ({
+          dependencies: s.dependencies.filter(
+            (d) => d.predecessorId !== predecessorId || d.successorId !== successorId
+          ),
+        })),
+
+      addPhase: (phase) => {
+        const result = canSetParent(get().phases, phase.id, phase.parentId);
+        if (result.ok) set((s) => ({ phases: [...s.phases, phase] }));
+        return result;
+      },
+      updatePhase: (id, patch) =>
+        set((s) => ({ phases: s.phases.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+      removePhase: (id) => set((s) => removePhase(s.phases, s.tasks, s.milestones, id)),
+
+      addMilestone: (milestone) => set((s) => ({ milestones: [...s.milestones, milestone] })),
+      updateMilestone: (id, patch) =>
+        set((s) => ({
+          milestones: s.milestones.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+        })),
+      removeMilestone: (id) =>
+        set((s) => ({ milestones: s.milestones.filter((m) => m.id !== id) })),
+
       handOver: (input) => {
-        const result = planHandover(get().tasks, get().members, input);
+        const result = planHandover(get().tasks, get().members, input, get().settings);
         if (result.ok) {
           set((s) => ({ tasks: s.tasks.map((t) => (t.id === input.taskId ? result.value.task : t)) }));
         }
@@ -348,13 +441,21 @@ export const usePlannerStore = create<PlannerStore>()(
         })),
 
       resetAll: () => set(initialState),
-      loadData: (data) => set({ teams: [], baselines: [], taskHistory: [], ...data }),
+      loadData: (data) => set({
+          teams: [],
+          baselines: [],
+          taskHistory: [],
+          dependencies: [],
+          phases: [],
+          milestones: [],
+          ...data,
+        }),
     }),
     {
       name: "timebox-planner",
       storage: plannerStorage,
-      version: 1,
-      // Saved data from before versioning arrives here as version 0.
+      version: 2,
+      // Saved data of every earlier version arrives here.
       migrate: (persisted) => {
         const result = normalizePlannerData(persisted);
         if (result.ok) return result.value;

@@ -13,6 +13,10 @@ export type Member = {
   // Set instead of deleting a member who has placements, so recorded work
   // is kept. Archived members are hidden from the grid and pickers.
   archivedAt?: string; // YYYY-MM-DD
+  // Unset means 8h a day, fully available, no time off.
+  dailyHours?: number; // 0.25-24
+  allocationPct?: number; // 0-100, share of the day for this account's work
+  timeOff?: { date: string; hours: number }[];
 };
 
 export type Team = {
@@ -64,6 +68,7 @@ export type Task = {
   description?: string;
   tags: string[];
   reminderDaysBefore?: number[];
+  phaseId?: string;
 };
 
 // A placement is one "block" on the grid: member × day × hours
@@ -114,4 +119,32 @@ export type TaskHistory = {
   done?: boolean;
   estimatedHours: number;
   deadline: string;
+};
+
+// The successor starts after the predecessor ends, plus lagDays working days.
+export type Dependency = {
+  predecessorId: string;
+  successorId: string;
+  lagDays: number; // -1 allows the same day
+};
+
+// Two levels at most: a phase with a parent can't be a parent.
+export type Phase = {
+  id: string;
+  projectId: string;
+  parentId?: string;
+  name: string;
+  sortOrder: number;
+};
+
+export type MilestoneKind = "internal" | "delivery" | "acceptance";
+
+export type Milestone = {
+  id: string;
+  projectId: string;
+  phaseId?: string;
+  name: string;
+  date: string;
+  kind: MilestoneKind;
+  completedOn?: string;
 };

@@ -1,6 +1,7 @@
+import { isOverCapacity } from "@/lib/capacity";
 import { isIsoDate, roundHours } from "@/lib/dates";
 import { Result } from "@/lib/result";
-import { Member, Placement, Task } from "@/types";
+import { Member, Placement, PlannerSettings, Task } from "@/types";
 
 export type HandoverInput = {
   taskId: string;
@@ -13,12 +14,13 @@ export type HandoverInput = {
 export type HandoverPlan = {
   task: Task; // the task after the handover
   moved: { date: string; hours: number }[];
-  overloaded: { date: string; hours: number }[]; // new member's days over 8h
+  overloaded: { date: string; hours: number }[]; // new member's days over capacity
   partialCount: number; // days `splitPartial` applies to
   unrecordedBefore: number; // past days without an actual that stay behind
 };
 
-const DAY_HOURS = 8;
+// Without settings no day counts as a day off.
+const EVERY_DAY: PlannerSettings = { weekendDays: [], holidays: [], fiscalYearStartMonth: 4 };
 const fail = (message: string) => ({ ok: false as const, message });
 const on = (memberId: string, date: string) => (p: Placement) =>
   p.memberId === memberId && p.date === date;
@@ -56,7 +58,8 @@ function findTarget(members: Member[], fromId: string, toId: string): Result<Mem
 export function planHandover(
   tasks: Task[],
   members: Member[],
-  input: HandoverInput
+  input: HandoverInput,
+  settings: PlannerSettings = EVERY_DAY
 ): Result<HandoverPlan> {
   const { taskId, fromId, toId, startDate, splitPartial } = input;
   const task = tasks.find((t) => t.id === taskId);
@@ -108,7 +111,7 @@ export function planHandover(
       date,
       hours: roundHours(all.filter(on(toId, date)).reduce((s, p) => s + p.hours, 0)),
     }))
-    .filter((d) => d.hours > DAY_HOURS);
+    .filter((d) => isOverCapacity(target.value, d.date, d.hours, settings));
 
   return { ok: true, value: { task: after, moved, overloaded, partialCount, unrecordedBefore } };
 }

@@ -29,7 +29,8 @@ describe("layoutBlock", () => {
   });
   it("LAY-02 grows a row beyond 8h", () => {
     expect(layoutRow([[day(8, 10)], [day(8), day(4)]]).heightPx).toBe(168);
-    expect(layoutRow([[]])).toEqual({ heightPx: 112, capacityLinePx: 112 });
+    expect(layoutRow([[]])).toEqual({ heightPx: 112, capacityLinesPx: [112] });
+    expect(layoutRow([[], []], [3, 10])).toEqual({ heightPx: 140, capacityLinesPx: [42, 140] });
   });
 });
 

@@ -13,6 +13,7 @@ import { MemberDialog } from "@/components/member/MemberDialog";
 import { ProjectDialog } from "@/components/project/ProjectDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { StorageNotice } from "@/components/settings/StorageNotice";
+import { findViolations } from "@/lib/dependency";
 import { toIsoDate } from "@/lib/dates";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -56,7 +57,8 @@ function Planner() {
   const rangeDays = VIEW_RANGES.find((r) => r.key === viewRangeKey)?.days ?? 7;
   const viewRangeItems = Object.fromEntries(VIEW_RANGES.map((r) => [r.key, r.label]));
 
-  const { tasks, projects, members, resetAll } = usePlannerStore();
+  const { tasks, projects, members, settings, dependencies, resetAll } = usePlannerStore();
+  const violations = findViolations(tasks, dependencies, settings);
 
   const totalPlaced = tasks.reduce(
     (sum, t) => sum + t.placements.reduce((s, p) => s + p.hours, 0),
@@ -121,6 +123,9 @@ function Planner() {
           <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
             設定
           </Button>
+          <Link href="/gantt" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            ガント
+          </Link>
           <Link href="/help" className={buttonVariants({ variant: "outline", size: "sm" })}>
             ヘルプ
           </Link>
@@ -229,6 +234,29 @@ function Planner() {
                     : completion
                     ? `完了予定 ${format(parseISO(completion), "M/d", { locale: ja })}`
                     : "未配置"}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {violations.length > 0 && (
+        <div className="mx-6 mb-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2">
+          <p className="mb-1 text-xs font-semibold text-amber-800">
+            ⚠ 先行未完了のまま配置されたタスク（{violations.length}件）
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {violations.map((v) => {
+              const title = (id: string) => tasks.find((t) => t.id === id)?.title ?? "不明";
+              return (
+                <button
+                  key={`${v.predecessorId}-${v.successorId}`}
+                  onClick={() => setPlacementTaskId(v.successorId)}
+                  className="rounded border border-amber-300 bg-white px-2 py-0.5 text-[11px] text-amber-800 hover:bg-amber-100"
+                >
+                  {title(v.successorId)}（先行: {title(v.predecessorId)}）—{" "}
+                  {format(parseISO(v.earliest), "M/d(E)", { locale: ja })} 以降に開始できます
                 </button>
               );
             })}

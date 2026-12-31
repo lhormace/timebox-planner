@@ -30,6 +30,7 @@ import {
   randomTaskTexture,
   taskBlockStyle,
 } from "@/lib/taskStyle";
+import { DependencyEditor } from "@/components/task/DependencyEditor";
 
 type Props = {
   open: boolean;
@@ -38,13 +39,14 @@ type Props = {
 };
 
 export function TaskDialog({ open, task, onClose }: Props) {
-  const { tasks, members, projects, addTask, updateTask } = usePlannerStore();
+  const { tasks, members, projects, phases, addTask, updateTask } = usePlannerStore();
   const isEdit = !!task;
 
   const [title, setTitle] = useState(task?.title ?? "");
   const [projectId, setProjectId] = useState(task?.projectId ?? projects[0]?.id ?? "");
   const [memberIds, setMemberIds] = useState<string[]>(task?.memberIds ?? []);
   const [estimatedHours, setEstimatedHours] = useState(task?.estimatedHours ?? 8);
+  const [phaseId, setPhaseId] = useState(task?.phaseId ?? "");
   const [deadline, setDeadline] = useState(task?.deadline ?? "");
   const [color, setColor] = useState(task?.color ?? randomTaskColor());
   const [texture, setTexture] = useState(task?.texture ?? randomTaskTexture());
@@ -52,6 +54,20 @@ export function TaskDialog({ open, task, onClose }: Props) {
 
   const projectItems = Object.fromEntries(projects.map((p) => [p.id, p.name]));
   const textureItems = Object.fromEntries(TASK_TEXTURES.map((t) => [t.value, t.label]));
+
+  const projectPhases = phases
+    .filter((p) => p.projectId === projectId)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  // Child phases are listed under their parent.
+  const phaseOptions = projectPhases
+    .filter((p) => !p.parentId)
+    .flatMap((p) => [
+      { id: p.id, label: p.name },
+      ...projectPhases
+        .filter((c) => c.parentId === p.id)
+        .map((c) => ({ id: c.id, label: `${p.name} ＞ ${c.name}` })),
+    ]);
+  const chosenPhase = phaseOptions.some((p) => p.id === phaseId) ? phaseId : "";
 
   const toggleMember = (id: string) => {
     setMemberIds((prev) => (prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]));
@@ -80,6 +96,7 @@ export function TaskDialog({ open, task, onClose }: Props) {
         deadline,
         color,
         texture,
+        phaseId: chosenPhase || undefined,
       });
     } else {
       addTask({
@@ -94,6 +111,7 @@ export function TaskDialog({ open, task, onClose }: Props) {
         tags: [],
         color,
         texture,
+        ...(chosenPhase && { phaseId: chosenPhase }),
       });
     }
     onClose();
@@ -101,7 +119,7 @@ export function TaskDialog({ open, task, onClose }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{isEdit ? "タスクを編集" : "タスクを追加"}</DialogTitle>
         </DialogHeader>
@@ -119,6 +137,21 @@ export function TaskDialog({ open, task, onClose }: Props) {
               </SelectContent>
             </Select>
           </div>
+          {phaseOptions.length > 0 && (
+            <label className="grid gap-1.5">
+              <span className="text-sm font-medium">工程</span>
+              <select
+                className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
+                value={chosenPhase}
+                onChange={(e) => setPhaseId(e.target.value)}
+              >
+                <option value="">工程なし</option>
+                {phaseOptions.map((p) => (
+                  <option key={p.id} value={p.id}>{p.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="grid gap-1.5">
             <Label>タスク名</Label>
             <Input
@@ -234,6 +267,7 @@ export function TaskDialog({ open, task, onClose }: Props) {
               />
             </div>
           </div>
+          {task && <DependencyEditor task={task} />}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>キャンセル</Button>

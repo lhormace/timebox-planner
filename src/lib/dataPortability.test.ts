@@ -9,6 +9,9 @@ const data = {
   settings: { weekendDays: [0, 6], holidays: [], fiscalYearStartMonth: 4 },
   baselines: [],
   taskHistory: [],
+  dependencies: [],
+  phases: [],
+  milestones: [],
 };
 
 describe("export and import", () => {

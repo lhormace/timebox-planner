@@ -1,8 +1,12 @@
 import { isIsoDate, roundHours, toIsoDate } from "@/lib/dates";
 import { snapshot } from "@/lib/history";
+import { isValidLag } from "@/lib/dependency";
 import { Result } from "@/lib/result";
 import {
   Baseline,
+  Dependency,
+  Milestone,
+  Phase,
   Member,
   TaskHistory,
   Placement,
@@ -23,6 +27,9 @@ export type PlannerData = {
   settings: PlannerSettings;
   baselines: Baseline[];
   taskHistory: TaskHistory[];
+  dependencies: Dependency[];
+  phases: Phase[];
+  milestones: Milestone[];
 };
 
 const DEFAULT_COLOR = "#6366f1";
@@ -55,6 +62,23 @@ const nonNegative = (value: unknown) => {
   return n !== undefined && n >= 0 ? n : undefined;
 };
 
+const inRange = (value: unknown, min: number, max: number) => {
+  const n = optionalNumber(value);
+  return n !== undefined && n >= min && n <= max ? n : undefined;
+};
+
+// Entries that can't be read are dropped; the later of two on a day wins.
+function normalizeTimeOff(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  const byDate = new Map<string, number>();
+  for (const item of value) {
+    const { date, hours } = (item ?? {}) as Raw;
+    const n = inRange(hours, 0.25, 24);
+    if (isIsoDate(date) && n !== undefined) byDate.set(date, n);
+  }
+  return byDate.size > 0 ? [...byDate].map(([date, hours]) => ({ date, hours })) : undefined;
+}
+
 // Drops keys whose value is undefined, so optional fields stay absent.
 function compact<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
@@ -85,6 +109,9 @@ function normalizeMember(input: unknown, seen: Set<string>, where: string): Memb
     color: color(raw.color),
     dailyRateJpy: nonNegative(raw.dailyRateJpy),
     archivedAt: optionalDate(raw.archivedAt),
+    dailyHours: inRange(raw.dailyHours, 0.25, 24),
+    allocationPct: inRange(raw.allocationPct, 0, 100),
+    timeOff: normalizeTimeOff(raw.timeOff),
   });
 }
 
@@ -193,6 +220,7 @@ function normalizeTask(input: unknown, seen: Set<string>, where: string): Task {
     reminderDaysBefore: Array.isArray(raw.reminderDaysBefore)
       ? raw.reminderDaysBefore.filter((v): v is number => Number.isInteger(v) && (v as number) >= 0)
       : undefined,
+    phaseId: optionalText(raw.phaseId),
   });
 }
 
@@ -270,6 +298,83 @@ function normalizeHistory(input: unknown, tasks: Task[], today: string): TaskHis
   return [...out, ...tasks.filter((t) => !known.has(t.id)).map((t) => snapshot(t, today))];
 }
 
+const MILESTONE_KINDS: Milestone["kind"][] = ["internal", "delivery", "acceptance"];
+
+// Links, phases and milestones only arrange the work, so entries that point at
+// something missing are dropped instead of failing the whole file.
+function normalizeSchedule(raw: Raw, projectIds: Set<string>, tasks: Task[]) {
+  const list = (value: unknown) =>
+    (Array.isArray(value) ? value : []).map((item) => (item ?? {}) as Raw);
+
+  const taskIds = new Set(tasks.map((t) => t.id));
+  const links = new Map<string, Dependency>();
+  for (const d of list(raw.dependencies)) {
+    const predecessorId = text(d.predecessorId);
+    const successorId = text(d.successorId);
+    if (!taskIds.has(predecessorId) || !taskIds.has(successorId)) continue;
+    if (predecessorId === successorId) continue;
+    const lag = optionalNumber(d.lagDays) ?? 0;
+    links.set(JSON.stringify([predecessorId, successorId]), {
+      predecessorId,
+      successorId,
+      lagDays: isValidLag(lag) ? lag : 0,
+    });
+  }
+
+  const phaseMap = new Map<string, Phase>();
+  for (const p of list(raw.phases)) {
+    const id = text(p.id);
+    const name = text(p.name);
+    if (!id || !name || phaseMap.has(id) || !projectIds.has(text(p.projectId))) continue;
+    phaseMap.set(
+      id,
+      compact<Phase>({
+        id,
+        projectId: text(p.projectId),
+        parentId: optionalText(p.parentId),
+        name,
+        sortOrder: optionalNumber(p.sortOrder) ?? phaseMap.size,
+      })
+    );
+  }
+  const phases = [...phaseMap.values()];
+  const topLevel = new Set(phases.filter((p) => !p.parentId).map((p) => p.id));
+  for (const p of phases) {
+    const parent = p.parentId ? phaseMap.get(p.parentId) : undefined;
+    if (p.parentId && (!topLevel.has(p.parentId) || parent?.projectId !== p.projectId)) {
+      delete p.parentId;
+    }
+  }
+  const inProject = (phaseId: string | undefined, projectId: string) =>
+    phaseId !== undefined && phaseMap.get(phaseId)?.projectId === projectId;
+  for (const task of tasks) {
+    if (!inProject(task.phaseId, task.projectId)) delete task.phaseId;
+  }
+
+  const milestoneIds = new Set<string>();
+  const milestones = list(raw.milestones).flatMap((m) => {
+    const id = text(m.id);
+    const projectId = text(m.projectId);
+    if (!id || milestoneIds.has(id) || !text(m.name) || !isIsoDate(m.date)) return [];
+    if (!projectIds.has(projectId)) return [];
+    milestoneIds.add(id);
+    const phaseId = optionalText(m.phaseId);
+    return [
+      compact<Milestone>({
+        id,
+        projectId,
+        phaseId: inProject(phaseId, projectId) ? phaseId : undefined,
+        name: text(m.name),
+        date: m.date,
+        kind: MILESTONE_KINDS.find((k) => k === m.kind) ?? "internal",
+        completedOn: optionalDate(m.completedOn),
+      }),
+    ];
+  });
+
+  return { dependencies: [...links.values()], phases, milestones };
+}
+
 // Turns saved or imported data of any past version into the current shape.
 // Only known fields are copied, and running it twice changes nothing.
 export function normalizePlannerData(
@@ -331,6 +436,7 @@ export function normalizePlannerData(
         teams: outTeams,
         tasks: outTasks,
         settings,
+        ...normalizeSchedule(raw, projectIds, outTasks),
       },
     };
   } catch (e) {

@@ -9,6 +9,9 @@ import {
   Variance,
 } from "@/lib/variance";
 
+// Day rates are for 8 hours, whatever hours a member usually works.
+const HOURS_PER_PERSON_DAY = 8;
+
 export function getProjectTasks(tasks: Task[], projectId: string): Task[] {
   return tasks.filter((t) => t.projectId === projectId);
 }
@@ -40,7 +43,7 @@ export function getProjectCost(tasks: Task[], members: Member[], projectId: stri
       sum +
       t.placements.reduce((s, p) => {
         const rate = rateByMember.get(p.memberId);
-        return rate ? s + (p.hours / 8) * rate : s;
+        return rate ? s + (p.hours / HOURS_PER_PERSON_DAY) * rate : s;
       }, 0)
     );
   }, 0);
@@ -65,7 +68,7 @@ export function getPlacementRate(tasks: Task[], projectId: string): number {
 }
 
 const hourlyRates = (members: Member[]) =>
-  new Map(members.map((m) => [m.id, (m.dailyRateJpy ?? 0) / 8]));
+  new Map(members.map((m) => [m.id, (m.dailyRateJpy ?? 0) / HOURS_PER_PERSON_DAY]));
 
 // Cost of the hours actually worked.
 export function getActualCost(tasks: Task[], members: Member[], projectId: string): number {
@@ -181,7 +184,7 @@ export function getProjectMemberBreakdown(
     const actualHours =
       recorded.length > 0 ? recorded.reduce((s, p) => s + (p.actualHours ?? 0), 0) : undefined;
     const plannedRecorded = recorded.reduce((s, p) => s + p.hours, 0);
-    const cost = ((actualHours ?? 0) / 8) * (member.dailyRateJpy ?? 0);
+    const cost = ((actualHours ?? 0) / HOURS_PER_PERSON_DAY) * (member.dailyRateJpy ?? 0);
     rows.push({ member, plannedHours, actualHours, plannedRecorded, cost });
   }
   return rows.sort((a, b) => b.plannedHours - a.plannedHours);

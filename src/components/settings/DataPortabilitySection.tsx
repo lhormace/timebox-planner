@@ -15,8 +15,19 @@ const JSON_ACCEPT = {
 };
 
 export function DataPortabilitySection() {
-  const { members, projects, teams, tasks, settings, baselines, taskHistory, loadData } =
-    usePlannerStore();
+  const {
+    members,
+    projects,
+    teams,
+    tasks,
+    settings,
+    baselines,
+    taskHistory,
+    dependencies,
+    phases,
+    milestones,
+    loadData,
+  } = usePlannerStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fileHandleRef = useRef<FileSystemFileHandle | null>(null);
   const [linkedFileName, setLinkedFileName] = useState<string | null>(null);
@@ -33,6 +44,9 @@ export function DataPortabilitySection() {
     settings,
     baselines,
     taskHistory,
+    dependencies,
+    phases,
+    milestones,
   };
 
   const writeToBlob = () => {

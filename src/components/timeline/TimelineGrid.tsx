@@ -8,12 +8,12 @@ import { Task } from "@/types";
 import { cn } from "@/lib/utils";
 import { layoutBlock, layoutRow } from "@/lib/blockLayout";
 import { roundHours } from "@/lib/dates";
+import { findViolations } from "@/lib/dependency";
+import { getCapacity, getNominalCapacity, getTimeOff, isOverCapacity } from "@/lib/capacity";
 import { PlacementBlock } from "@/components/timeline/PlacementBlock";
 import { businessDayTarget, FIT_TO_SCREEN_DAY_CAP } from "@/lib/viewRange";
 import { isNonWorkingDay, getDayColor } from "@/lib/calendar";
 import { getMemberFullName } from "@/lib/member";
-
-const HOURS_PER_DAY = 8;
 
 type DragState = { taskId: string; memberId: string; hours: number };
 
@@ -34,7 +34,11 @@ export function TimelineGrid({
   onCellClick,
   onTaskClick,
 }: Props) {
-  const { members, tasks: allTasks, projects, settings, addPlacement } = usePlannerStore();
+  const { members, tasks: allTasks, projects, settings, dependencies, addPlacement } =
+    usePlannerStore();
+  const early = new Set(
+    findViolations(allTasks, dependencies, settings).map((v) => v.successorId)
+  );
   const tasks = projectFilterId ? allTasks.filter((t) => t.projectId === projectFilterId) : allTasks;
 
   // Use a ref so mouseenter handlers always see the latest drag state
@@ -147,7 +151,12 @@ export function TimelineGrid({
         <tbody>
           {members.filter((m) => !m.archivedAt).map((member) => {
             const cells = days.map((d) => getCell(member.id, format(d, "yyyy-MM-dd")));
-            const row = layoutRow(cells.map((cell) => cell.map((c) => c.placement)));
+            const capacities = days.map((d) => getCapacity(member, format(d, "yyyy-MM-dd"), settings));
+            // Days off keep the usual line so the grid doesn't jump.
+            const lines = capacities.map((c, i) =>
+              isNonWorkingDay(days[i], settings) ? getNominalCapacity(member) : c
+            );
+            const row = layoutRow(cells.map((cell) => cell.map((c) => c.placement)), lines);
             return (
             <tr key={member.id}>
               <td className="sticky left-0 z-10 bg-white border border-gray-200 px-3 py-1">
@@ -176,7 +185,9 @@ export function TimelineGrid({
                   cell.reduce((s, c) => s + (c.placement.actualHours ?? 0), 0)
                 );
                 const hasActual = cell.some((c) => c.placement.actualHours !== undefined);
-                const isOver = usedHours > HOURS_PER_DAY;
+                const capacity = capacities[dayIndex];
+                const isOver = isOverCapacity(member, dateStr, usedHours, settings);
+                const timeOff = nonWorking ? 0 : getTimeOff(member, dateStr);
                 const isDragTarget = dragging?.memberId === member.id;
 
                 return (
@@ -201,7 +212,7 @@ export function TimelineGrid({
                         const hours = placement.hours;
                         const project = projects.find((p) => p.id === task.projectId);
                         const isThisDragging = dragging?.taskId === task.id;
-                        const name = `${project?.name ?? ""}－${task.title}`;
+                        const name = `${project?.name ?? ""}－${task.title}${early.has(task.id) ? "（⚠ 先行未完了）" : ""}`;
                         return (
                           <PlacementBlock
                             key={task.id}
@@ -209,7 +220,7 @@ export function TimelineGrid({
                             color={task.color ?? project?.color ?? "#6366f1"}
                             texture={task.texture}
                             projectName={project?.name ?? ""}
-                            taskTitle={task.title}
+                            taskTitle={early.has(task.id) ? `⚠ ${task.title}` : task.title}
                             title={
                               dragging
                                 ? `ドラッグして延伸中: ${name}`
@@ -236,13 +247,16 @@ export function TimelineGrid({
                     </div>
                     <div
                       className="pointer-events-none absolute inset-x-0 border-t border-dashed border-gray-400/60"
-                      style={{ bottom: row.capacityLinePx - 1 }}
+                      style={{ bottom: Math.max(0, row.capacityLinesPx[dayIndex] - 1) }}
                     />
                     <div className={cn(
                       "absolute bottom-0 right-0.5 text-[9px] z-10 rounded-sm bg-white/80 px-0.5",
-                      isOver || actualHours > HOURS_PER_DAY ? "text-red-600 font-bold" : "text-gray-500"
+                      isOver || isOverCapacity(member, dateStr, actualHours, settings)
+                        ? "text-red-600 font-bold"
+                        : "text-gray-500"
                     )}>
-                      {hasActual ? `${actualHours}/${usedHours}h` : `${usedHours}/${HOURS_PER_DAY}h`}
+                      {hasActual ? `${actualHours}/${usedHours}h` : `${usedHours}/${capacity}h`}
+                      {timeOff > 0 && ` 休${timeOff}h`}
                     </div>
                   </td>
                 );

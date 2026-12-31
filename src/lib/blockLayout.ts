@@ -42,11 +42,14 @@ export function layoutBlock({ hours, actualHours }: Placement): BlockLayout {
   };
 }
 
-// A row is as tall as its fullest day, and never shorter than 8 hours.
-export function layoutRow(placementsByDay: Placement[][]) {
-  const capacityLinePx = CAPACITY_HOURS * PX_PER_HOUR;
+// A row is as tall as its fullest day or highest capacity line, at least 8h.
+export function layoutRow(placementsByDay: Placement[][], capacities: number[] = []) {
+  const capacityLinesPx = placementsByDay.map((_, i) => (capacities[i] ?? CAPACITY_HOURS) * PX_PER_HOUR);
   const heights = placementsByDay.map((day) =>
     day.reduce((s, p) => s + layoutBlock(p).heightPx, 0)
   );
-  return { heightPx: Math.max(capacityLinePx, ...heights), capacityLinePx };
+  return {
+    heightPx: Math.max(CAPACITY_HOURS * PX_PER_HOUR, ...capacityLinesPx, ...heights),
+    capacityLinesPx,
+  };
 }
