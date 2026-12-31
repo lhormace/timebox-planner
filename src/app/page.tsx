@@ -180,11 +180,11 @@ function Planner() {
       </div>
 
       {/* Member legend */}
-      <div className="px-6 py-2 flex items-center gap-4">
+      <div className="px-6 py-2 flex flex-wrap items-center gap-x-4 gap-y-1">
         {members.map((m) => {
           const finishDate = getMemberFinishDate(tasks, m.id);
           return (
-            <div key={m.id} className="flex items-center gap-1.5">
+            <div key={m.id} className="flex items-center gap-1.5 whitespace-nowrap">
               <span className="w-3 h-3 rounded-full" style={{ backgroundColor: m.color }} />
               <span className="text-xs text-gray-600">{getMemberFullName(m)}</span>
               <span className="text-[10px] text-gray-400">

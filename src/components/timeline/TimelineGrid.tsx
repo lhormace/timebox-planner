@@ -133,14 +133,14 @@ export function TimelineGrid({
                 <th
                   key={d.toISOString()}
                   className={cn(
-                    "border border-gray-200 px-0.5 py-2 text-center font-normal overflow-hidden",
+                    "border border-gray-200 px-0 sm:px-0.5 py-2 text-center font-normal overflow-hidden",
                     denseHeader && "px-0",
                     dayColor === "saturday" && "bg-blue-50 text-blue-600",
                     dayColor === "sunday-or-holiday" && "bg-red-50 text-red-600",
                     dayColor === "normal" && (nonWorking ? "bg-gray-50 text-gray-400" : "bg-white text-gray-600")
                   )}
                 >
-                  <div className={cn("font-semibold truncate", denseHeader && "text-[9px]")}>
+                  <div className={cn("font-semibold truncate", denseHeader ? "text-[9px]" : "text-[9px] sm:text-xs")}>
                     {format(d, denseHeader ? "d" : "M/d")}
                   </div>
                   {showWeekdayLabel && (
