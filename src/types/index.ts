@@ -38,6 +38,8 @@ export type Project = {
   // 目標利益率（%）— the margin-rate threshold the break-even check is
   // measured against, instead of a plain cost <= budget (0%) comparison.
   targetMarginRate?: number;
+  // A finished project: kept for its records, hidden from everyday lists.
+  closedOn?: string; // YYYY-MM-DD
 };
 
 export type TaskTexture = "none" | "stripes" | "dots" | "grid";
@@ -149,5 +151,7 @@ export type Milestone = {
   name: string;
   date: string;
   kind: MilestoneKind;
+  // Wait only for the tasks whose deadline is on or before the date.
+  dueOnly?: boolean;
   completedOn?: string;
 };

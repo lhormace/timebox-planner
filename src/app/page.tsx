@@ -61,7 +61,13 @@ function Planner() {
   const { tasks, projects, members, settings, dependencies, resetAll } = usePlannerStore();
   const contracts = usePlannerStore();
   const scheduleTasks = withPartnerSchedule(tasks, contracts, settings, toIsoDate(new Date()));
-  const violations = findViolations(scheduleTasks, dependencies, settings);
+  // Closed projects keep their records but raise no warnings.
+  const closed = new Set(projects.filter((p) => p.closedOn).map((p) => p.id));
+  const violations = findViolations(
+    scheduleTasks.filter((t) => !closed.has(t.projectId)),
+    dependencies,
+    settings
+  );
 
   const totalPlaced = tasks.reduce(
     (sum, t) => sum + t.placements.reduce((s, p) => s + p.hours, 0),
@@ -70,7 +76,9 @@ function Planner() {
   const totalEstimated = tasks.reduce((sum, t) => sum + t.estimatedHours, 0);
   const today = toIsoDate(new Date());
   // Partner deliverables have no placements; their delays show on /contracts.
-  const atRiskTasks = tasks.filter((t) => t.kind !== "partner" && isAtRisk(t, today));
+  const atRiskTasks = tasks.filter(
+    (t) => t.kind !== "partner" && !closed.has(t.projectId) && isAtRisk(t, today)
+  );
 
   const handleCellClick = (memberId: string, date: string) => {
     setSelectedMemberId(memberId);
@@ -87,7 +95,7 @@ function Planner() {
             v{APP_VERSION} · {COMMIT_DATE ? format(parseISO(COMMIT_DATE), "yyyy-MM-dd HH:mm") : "unknown"}
           </span>
           <div className="flex flex-wrap gap-2">
-            {projects.map((p) => {
+            {projects.filter((p) => !p.closedOn).map((p) => {
               const selected = projectFilterId === p.id;
               return (
                 <button

@@ -98,6 +98,8 @@ export function checkMilestones(
     const expected = tasks
       .filter((t) => t.projectId === m.projectId && t.workStatus !== "done")
       .filter((t) => !m.phaseId || (t.phaseId !== undefined && inPhase.has(t.phaseId)))
+      // For a milestone part way through, what is due later isn't needed.
+      .filter((t) => !m.dueOnly || t.deadline <= m.date)
       .map((t) => finish.get(t.id))
       .filter((d): d is string => !!d)
       .sort()

@@ -21,6 +21,7 @@ export function MilestoneEditor({ projectId, today }: { projectId: string; today
   const [date, setDate] = useState("");
   const [kind, setKind] = useState<MilestoneKind>("internal");
   const [phaseId, setPhaseId] = useState("");
+  const [dueOnly, setDueOnly] = useState(false);
   const own = milestones
     .filter((m) => m.projectId === projectId)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -34,6 +35,7 @@ export function MilestoneEditor({ projectId, today }: { projectId: string; today
       date,
       kind,
       ...(ownPhases.some((p) => p.id === phaseId) && { phaseId }),
+      ...(dueOnly && { dueOnly }),
     });
     setName("");
     setDate("");
@@ -51,6 +53,14 @@ export function MilestoneEditor({ projectId, today }: { projectId: string; today
               {m.phaseId && `・${ownPhases.find((p) => p.id === m.phaseId)?.name ?? ""}`}
             </span>
           </span>
+          <label className="flex items-center gap-1" title="期限がこの日までのタスクだけを待つ">
+            <input
+              type="checkbox"
+              checked={!!m.dueOnly}
+              onChange={(e) => updateMilestone(m.id, { dueOnly: e.target.checked || undefined })}
+            />
+            期限内のみ
+          </label>
           <label className="flex items-center gap-1">
             <input
               type="checkbox"
@@ -85,6 +95,10 @@ export function MilestoneEditor({ projectId, today }: { projectId: string; today
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
         </select>
+        <label className="flex items-center gap-1 text-xs">
+          <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
+          期限がこの日までのタスクだけを待つ
+        </label>
         <Button size="sm" variant="outline" onClick={add} disabled={!name.trim() || !isIsoDate(date)}>追加</Button>
       </div>
     </section>

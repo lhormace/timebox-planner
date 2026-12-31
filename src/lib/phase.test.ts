@@ -62,6 +62,12 @@ describe("milestones", () => {
     expect(check(milestone({ date: MON }))).toMatchObject({ state: "at_risk", expected: TUE });
     expect(check(milestone({ date: TUE })).state).toBe("ok");
   });
+  it("PHS-07 can wait only for the tasks due by the date", () => {
+    // Every task here is due on Friday.
+    expect(check(milestone({ date: MON, dueOnly: true }))).toMatchObject({ state: "ok" });
+    expect(check(milestone({ date: MON, dueOnly: true })).expected).toBeUndefined();
+    expect(check(milestone({ date: FRI, dueOnly: true })).expected).toBe(TUE);
+  });
   it("PHS-05 limits the tasks to the phase and its children", () => {
     expect(check(milestone({ phaseId: "up" })).expected).toBe(TUE);
     expect(check(milestone({ phaseId: "other" })).expected).toBeUndefined();

@@ -43,7 +43,9 @@ export function TaskDialog({ open, task, onClose }: Props) {
   const isEdit = !!task;
 
   const [title, setTitle] = useState(task?.title ?? "");
-  const [projectId, setProjectId] = useState(task?.projectId ?? projects[0]?.id ?? "");
+  const [projectId, setProjectId] = useState(
+    task?.projectId ?? projects.find((p) => !p.closedOn)?.id ?? ""
+  );
   const [memberIds, setMemberIds] = useState<string[]>(task?.memberIds ?? []);
   const [estimatedHours, setEstimatedHours] = useState(task?.estimatedHours ?? 8);
   const [phaseId, setPhaseId] = useState(task?.phaseId ?? "");
@@ -52,7 +54,9 @@ export function TaskDialog({ open, task, onClose }: Props) {
   const [texture, setTexture] = useState(task?.texture ?? randomTaskTexture());
   const [error, setError] = useState("");
 
-  const projectItems = Object.fromEntries(projects.map((p) => [p.id, p.name]));
+  // A closed project takes no new work, but a task in it can still be edited.
+  const choices = projects.filter((p) => !p.closedOn || p.id === task?.projectId);
+  const projectItems = Object.fromEntries(choices.map((p) => [p.id, p.name]));
   const textureItems = Object.fromEntries(TASK_TEXTURES.map((t) => [t.value, t.label]));
 
   const projectPhases = phases
@@ -131,7 +135,7 @@ export function TaskDialog({ open, task, onClose }: Props) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {projects.map((p) => (
+                {choices.map((p) => (
                   <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                 ))}
               </SelectContent>

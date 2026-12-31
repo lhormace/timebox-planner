@@ -7,6 +7,7 @@ import { Result } from "@/lib/result";
 import { HandoverInput, HandoverPlan, planHandover, planMovePlacement } from "@/lib/handover";
 import { getLeftoverPlacements } from "@/lib/planner";
 import { recordHistory } from "@/lib/history";
+import { planReschedule, RescheduleInput, ReschedulePlan } from "@/lib/reschedule";
 import { createBaseline } from "@/lib/baseline";
 import { canAddDependency, isValidLag } from "@/lib/dependency";
 import { canSetParent, removePhase } from "@/lib/phase";
@@ -64,6 +65,10 @@ type PlannerStore = ContractData & ContractActions & {
   addProject: (project: Project) => void;
   updateProject: (id: string, patch: Partial<Omit<Project, "id">>) => void;
   removeProject: (id: string) => Result<void>;
+  // Closing also drops the days still planned after today.
+  closeProject: (id: string, today: string) => void;
+  reopenProject: (id: string) => void;
+  reschedule: (input: RescheduleInput) => Result<ReschedulePlan>;
   addTask: (task: Task) => void;
   updateTask: (id: string, patch: Partial<Task>) => void;
   removeTask: (id: string) => void;
@@ -229,6 +234,37 @@ export const usePlannerStore = create<PlannerStore>()(
         set((s) => ({
           projects: s.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
         })),
+      closeProject: (id, today) =>
+        set((s) => ({
+          projects: s.projects.map((p) => (p.id === id ? { ...p, closedOn: today } : p)),
+          tasks: s.tasks.map((t) => {
+            if (t.projectId !== id) return t;
+            const leftover = new Set(getLeftoverPlacements(t, today));
+            return leftover.size === 0
+              ? t
+              : { ...t, placements: t.placements.filter((p) => !leftover.has(p)) };
+          }),
+        })),
+      reopenProject: (id) =>
+        set((s) => ({
+          projects: s.projects.map((p) => {
+            if (p.id !== id) return p;
+            const open = { ...p };
+            delete open.closedOn;
+            return open;
+          }),
+        })),
+
+      // The preview calls planReschedule too, so the two can't disagree.
+      reschedule: (input) => {
+        const result = planReschedule({ ...get(), ...input });
+        if (result.ok) {
+          const changed = new Map(result.value.tasks.map((t) => [t.id, t]));
+          set((s) => ({ tasks: s.tasks.map((t) => changed.get(t.id) ?? t) }));
+        }
+        return result;
+      },
+
       // Sales, placed orders and changes are records that must stay.
       removeProject: (id) => {
         if (hasContractRecords(get(), id)) {

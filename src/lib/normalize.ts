@@ -130,6 +130,7 @@ function normalizeProject(input: unknown, seen: Set<string>, where: string): Pro
     endDate: optionalDate(raw.endDate),
     budgetJpy: nonNegative(raw.budgetJpy),
     targetMarginRate: optionalNumber(raw.targetMarginRate),
+    closedOn: optionalDate(raw.closedOn),
   });
 }
 
@@ -371,6 +372,7 @@ function normalizeSchedule(raw: Raw, projectIds: Set<string>, tasks: Task[]) {
         name: text(m.name),
         date: m.date,
         kind: MILESTONE_KINDS.find((k) => k === m.kind) ?? "internal",
+        dueOnly: m.dueOnly === true ? true : undefined,
         completedOn: optionalDate(m.completedOn),
       }),
     ];

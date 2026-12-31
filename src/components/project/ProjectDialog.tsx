@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ProjectDetailDialog } from "@/components/project/ProjectDetailDialog";
+import { toIsoDate } from "@/lib/dates";
+import { getLeftoverPlacements } from "@/lib/planner";
 
 const PRESET_COLORS = [
   "#10b981", "#6366f1", "#f59e0b", "#ef4444",
@@ -125,7 +127,9 @@ function ProjectForm({
 type Props = { onClose: () => void };
 
 export function ProjectDialog({ onClose }: Props) {
-  const { projects, tasks, addProject, updateProject, removeProject } = usePlannerStore();
+  const {
+    projects, tasks, addProject, updateProject, removeProject, closeProject, reopenProject,
+  } = usePlannerStore();
   const [form, setForm] = useState<FormState>(emptyForm(PRESET_COLORS[0]));
   const [editingId, setEditingId] = useState<string | undefined>();
   const [editForm, setEditForm] = useState<FormState>(emptyForm(PRESET_COLORS[0]));
@@ -140,6 +144,19 @@ export function ProjectDialog({ onClose }: Props) {
     if (!confirm(message)) return;
     const result = removeProject(project.id);
     if (!result.ok) alert(result.message);
+  };
+
+  const handleClose = (project: Project) => {
+    const today = toIsoDate(new Date());
+    const own = tasks.filter((t) => t.projectId === project.id);
+    const open = own.filter((t) => t.kind !== "partner" && t.workStatus !== "done").length;
+    const days = own.reduce((n, t) => n + getLeftoverPlacements(t, today).length, 0);
+    const notes = [
+      open > 0 ? `未完了のタスクが${open}件あります。` : "",
+      days > 0 ? `明日以降の予定${days}件は削除します。` : "",
+    ].join("");
+    const message = `「${project.name}」を終了にしますか？ ${notes}実績などの記録は残り、「再開」で戻せます。`;
+    if (confirm(message)) closeProject(project.id, today);
   };
 
   const handleAdd = () => {
@@ -215,6 +232,9 @@ export function ProjectDialog({ onClose }: Props) {
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />
                     <span className="text-sm font-medium text-gray-700">{p.name}</span>
+                    {p.closedOn && (
+                      <span className="rounded border border-gray-300 px-1 text-[10px] text-gray-500">終了</span>
+                    )}
                   </div>
                   <div className="flex items-center gap-1">
                     <button
@@ -223,6 +243,12 @@ export function ProjectDialog({ onClose }: Props) {
                       title="詳細"
                     >
                       詳細
+                    </button>
+                    <button
+                      onClick={() => (p.closedOn ? reopenProject(p.id) : handleClose(p))}
+                      className="text-gray-400 hover:text-indigo-500 text-xs px-1 transition-colors"
+                    >
+                      {p.closedOn ? "再開" : "終了にする"}
                     </button>
                     <button
                       onClick={() => startEdit(p)}

@@ -31,11 +31,13 @@ type Props = {
 };
 
 export function CellAssignDialog({ memberId, date, onClose }: Props) {
-  const { tasks, members, addPlacement, updateTask } = usePlannerStore();
+  const { tasks, members, projects, addPlacement, updateTask } = usePlannerStore();
   const member = members.find((m) => m.id === memberId);
   // Any task can be picked here — a task can have multiple assignees, so
   // selecting one this member isn't already on joins them to it.
-  const assignableTasks = tasks.filter((t) => t.kind !== "partner");
+  const assignableTasks = tasks.filter(
+    (t) => t.kind !== "partner" && !projects.find((p) => p.id === t.projectId)?.closedOn
+  );
 
   const [taskId, setTaskId] = useState(assignableTasks[0]?.id ?? "");
   const [hours, setHours] = useState(8);

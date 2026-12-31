@@ -15,7 +15,7 @@ const TABS = ["採算", "受注", "発注と成果物", "不具合", "変更", "
 
 export function ContractsView() {
   const { projects, purchaseOrders, deliverables } = usePlannerStore();
-  const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const [projectId, setProjectId] = useState((projects.find((p) => !p.closedOn) ?? projects[0])?.id ?? "");
   const [tab, setTab] = useState<(typeof TABS)[number]>("採算");
   const today = toIsoDate(new Date());
   const project = projects.find((p) => p.id === projectId) ?? projects[0];
@@ -42,7 +42,7 @@ export function ContractsView() {
                 onChange={(e) => setProjectId(e.target.value)}
                 className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
               >
-                {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {projects.map((p) => <option key={p.id} value={p.id}>{p.name}{p.closedOn && "（終了）"}</option>)}
               </select>
               {TABS.map((t) => (
                 <Button key={t} size="sm" variant={tab === t ? "default" : "outline"} aria-pressed={tab === t} onClick={() => setTab(t)}>

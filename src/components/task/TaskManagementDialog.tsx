@@ -24,7 +24,8 @@ export function TaskManagementDialog({ onClose, onEditTask }: Props) {
   const { tasks, members, projects, removeTask } = usePlannerStore();
 
   // Partner deliverables are managed on /contracts.
-  const sortedTasks = tasks.filter((t) => t.kind !== "partner").sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const closed = new Set(projects.filter((p) => p.closedOn).map((p) => p.id));
+  const sortedTasks = tasks.filter((t) => t.kind !== "partner" && !closed.has(t.projectId)).sort((a, b) => a.deadline.localeCompare(b.deadline));
 
   return (
     <Dialog open onOpenChange={onClose}>

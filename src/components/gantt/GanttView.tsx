@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { GanttChart, GanttRow } from "@/components/gantt/GanttChart";
 import { ScheduleTable } from "@/components/gantt/ScheduleTable";
+import { RescheduleDialog } from "@/components/gantt/RescheduleDialog";
 import { MilestoneEditor } from "@/components/project/MilestoneEditor";
 import { PhaseEditor } from "@/components/project/PhaseEditor";
 import { TaskDialog } from "@/components/task/TaskDialog";
@@ -30,7 +31,10 @@ function milestoneNote(m: Milestone, state: MilestoneState | undefined) {
 export function GanttView() {
   const store = usePlannerStore();
   const { projects, members, settings, dependencies, phases, milestones } = store;
-  const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const [projectId, setProjectId] = useState(
+    (projects.find((p) => !p.closedOn) ?? projects[0])?.id ?? ""
+  );
+  const [rescheduling, setRescheduling] = useState(false);
   const [highlight, setHighlight] = useState(false);
   const [byProject, setByProject] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
@@ -144,7 +148,7 @@ export function GanttView() {
             className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
           >
             {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+              <option key={p.id} value={p.id}>{p.name}{p.closedOn && "（終了）"}</option>
             ))}
             <option value="">全プロジェクト</option>
           </select>
@@ -157,6 +161,11 @@ export function GanttView() {
           {!all && (
             <Button size="sm" variant="outline" onClick={() => setPhaseDialog(true)}>
               工程・マイルストーン
+            </Button>
+          )}
+          {!all && !projects.find((p) => p.id === projectId)?.closedOn && (
+            <Button size="sm" variant="outline" onClick={() => setRescheduling(true)}>
+              予定を組み直す
             </Button>
           )}
           {schedule?.finishDate && (
@@ -226,6 +235,9 @@ export function GanttView() {
             <MilestoneEditor projectId={projectId} today={today} />
           </DialogContent>
         </Dialog>
+      )}
+      {rescheduling && (
+        <RescheduleDialog projectId={projectId} onClose={() => setRescheduling(false)} />
       )}
       {editing && <TaskDialog open task={editing} onClose={() => setEditingId(undefined)} />}
     </div>
