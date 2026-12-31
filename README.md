@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Timebox Planner
 
-## Getting Started
+メンバー×日付のグリッドにタスクを配置して、工数を計画するツールです。
+1日8時間の稼働時間にタスクを割り当てることで、「いつ仕事が終わるか」を確認できます。
 
-First, run the development server:
+**公開サイト：** https://lhormace.github.io/timebox-planner/
+
+## 主な機能
+
+- タイムラインへのタスク配置（クリックで追加、ドラッグで延伸、1日8時間超は赤で強調）
+- 1日〜1年の表示期間切り替え、営業日のみの表示、日本の祝日と休業曜日の設定
+- プロジェクト、タスク、メンバー、チームの管理
+- 予定と実績の時間管理、期限超過の強調表示
+- プロジェクトごとの進捗率、積算費用、予算に対する利益率
+- Excel出力（概要・タスク一覧・メンバー別工数）
+- データのJSONファイルへの保存と読み込み
+
+操作方法は、アプリ内の「使い方」ページ（[`src/app/help/page.tsx`](src/app/help/page.tsx)）を参照してください。
+
+## データの保存
+
+入力したデータはブラウザのlocalStorageに保存され、サーバーには送信されません。
+ブラウザや端末の間で共有されないため、公開サイトとローカル環境のデータも別々です。
+引き継ぎやバックアップには、設定画面の「データの保存・読み込み」を使います。
+
+## 開発
+
+公開時と同じ Node.js 20 / npm 10 を使います。
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+http://localhost:3000 を開きます。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+変更後は、次の2つを確認します（自動テストはありません）。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run lint
+npm run build
+```
 
-## Learn More
+`npm run build` は、静的ファイルを `out/` に出力します。
 
-To learn more about Next.js, take a look at the following resources:
+### 依存パッケージを更新するとき
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+新しい版のnpmで作ったロックファイルは、公開時の `npm ci` が失敗することがあります。
+更新後は、npm 10でロックファイルを作り直してください。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npx -p node@20 -p npm@10 -c 'npm install --package-lock-only'
+```
 
-## Deploy on Vercel
+## 公開
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`main` ブランチにpushすると、GitHub Actions（[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)）が
+ビルドしてGitHub Pagesに公開します。**pushした内容はそのまま公開される**ため、作業はブランチで行ってください。
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+本番ビルドでは、パスの先頭に `/timebox-planner` が付きます（[`next.config.ts`](next.config.ts)）。
+
+## 構成
+
+Next.js（静的エクスポート）、React、TypeScript、Zustand、Tailwind CSS
+
+| 場所 | 内容 |
+| --- | --- |
+| `src/app/` | 画面（メインと使い方） |
+| `src/components/` | タイムライン、各種ダイアログ、UI部品 |
+| `src/store/` | 状態管理とlocalStorageへの保存 |
+| `src/lib/` | 日付・祝日、原価計算、Excel出力などの処理 |
+| `src/types/` | 型定義 |
