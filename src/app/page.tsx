@@ -13,7 +13,7 @@ import { MemberDialog } from "@/components/member/MemberDialog";
 import { ProjectDialog } from "@/components/project/ProjectDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { usePlannerStore } from "@/store/usePlannerStore";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { getCompletionDate, getMemberFinishDate, isAtRisk } from "@/lib/planner";
 import { APP_VERSION, COMMIT_DATE } from "@/lib/buildInfo";
@@ -62,13 +62,13 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <h1 className="text-lg font-bold text-gray-900">Timebox Planner</h1>
-          <span className="text-[10px] text-gray-400" title="デプロイ元コミットの日時">
+      <header className="bg-white border-b border-gray-200 px-6 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-lg font-bold text-gray-900 whitespace-nowrap">Timebox Planner</h1>
+          <span className="text-[10px] text-gray-400 whitespace-nowrap" title="デプロイ元コミットの日時">
             v{APP_VERSION} · {COMMIT_DATE ? format(parseISO(COMMIT_DATE), "yyyy-MM-dd HH:mm") : "unknown"}
           </span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {projects.map((p) => {
               const selected = projectFilterId === p.id;
               return (
@@ -93,8 +93,8 @@ export default function Home() {
             })}
           </div>
         </div>
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-gray-500">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+          <span className="text-sm text-gray-500 whitespace-nowrap">
             配置済 <strong>{totalPlaced}h</strong> / 総見積 <strong>{totalEstimated}h</strong>
           </span>
           <Button variant="outline" size="sm" onClick={() => setProjectDialogOpen(true)}>
@@ -109,9 +109,9 @@ export default function Home() {
           <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
             設定
           </Button>
-          <Button variant="outline" size="sm" render={<Link href="/help" />}>
+          <Link href="/help" className={buttonVariants({ variant: "outline", size: "sm" })}>
             ヘルプ
-          </Button>
+          </Link>
           <Button size="sm" onClick={() => setDialogOpen(true)}>
             + タスク追加
           </Button>
