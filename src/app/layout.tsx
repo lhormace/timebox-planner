@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { format } from "date-fns";
 import { APP_VERSION, COMMIT_DATE } from "@/lib/buildInfo";
 import "./globals.css";
 
@@ -14,7 +13,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const buildStamp = COMMIT_DATE ? format(new Date(COMMIT_DATE), "yyyy-MM-dd HH:mm") : "unknown";
+// Built on CI in UTC, so pin the time zone ("sv-SE" formats as yyyy-MM-dd HH:mm:ss).
+const buildStamp = COMMIT_DATE
+  ? new Date(COMMIT_DATE).toLocaleString("sv-SE", { timeZone: "Asia/Tokyo" }).slice(0, 16)
+  : "unknown";
 
 export const metadata: Metadata = {
   title: `Timebox Planner v${APP_VERSION} (${buildStamp})`,

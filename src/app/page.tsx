@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { addDays, subDays, format, parseISO, startOfToday } from "date-fns";
 import { ja } from "date-fns/locale";
@@ -28,7 +28,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+const subscribeNothing = () => () => {};
+
 export default function Home() {
+  // The page is prerendered at build time, but today's date, the time zone and
+  // the saved data are only known in the browser, so render the planner there.
+  const isClient = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  return isClient ? <Planner /> : <div className="min-h-screen bg-gray-50" />;
+}
+
+function Planner() {
   const [startDate, setStartDate] = useState(startOfToday());
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | undefined>();
