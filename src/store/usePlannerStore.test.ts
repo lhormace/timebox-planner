@@ -20,7 +20,7 @@ beforeEach(() => {
 const first = () => store.getState().tasks[0];
 
 describe("actual hours", () => {
-  it("survive when the day is dragged over again", () => {
+  it("STR-01 survive when the day is dragged over again", () => {
     store.setState({ tasks: [task({ placements: examplePlacements() })] });
     store.getState().addPlacement("t1", { memberId: "a", date: MON, hours: 4 });
     expect(first().placements.find((p) => p.date === MON)).toEqual({
@@ -30,7 +30,7 @@ describe("actual hours", () => {
       actualHours: 10,
     });
   });
-  it("add an unplanned day, which goes away when cleared", () => {
+  it("STR-02 add an unplanned day, which goes away when cleared", () => {
     expect(store.getState().recordActual("t1", "b", TUE, 3, WED).ok).toBe(true);
     expect(first().placements).toEqual([{ memberId: "b", date: TUE, hours: 0, actualHours: 3 }]);
     expect(first().memberIds).toEqual(["a", "b"]);
@@ -38,37 +38,119 @@ describe("actual hours", () => {
     store.getState().clearActual("t1", "b", TUE);
     expect(first().placements).toEqual([]);
   });
-  it("are not changed by a rejected value", () => {
+  it("STR-03 are not changed by a rejected value", () => {
     expect(store.getState().recordActual("t1", "a", FRI, 3, WED).ok).toBe(false);
     expect(first().placements).toEqual([]);
   });
 });
 
 describe("status and deletion", () => {
-  it("sets and clears the completion date", () => {
+  it("STR-04 sets and clears the completion date", () => {
     store.getState().setWorkStatus("t1", "done", WED);
     expect(first().completedOn).toBe(WED);
     store.getState().setWorkStatus("t1", "todo", WED);
     expect(first().completedOn).toBeUndefined();
   });
-  it("can drop the rest of the plan when done early", () => {
+  it("STR-05 can drop the rest of the plan when done early", () => {
     store.setState({ tasks: [task({ placements: examplePlacements() })] });
     store.getState().setWorkStatus("t1", "done", WED, { removeLeftover: true });
     expect(first().placements.map((p) => p.date)).toEqual([MON, TUE, WED]);
   });
-  it("deletes a project's tasks with it", () => {
+  it("STR-06 deletes a project's tasks with it", () => {
     store.getState().removeProject("p1");
     expect(store.getState().tasks).toEqual([]);
   });
-  it("archives a member who has placements", () => {
+  it("STR-07 archives a member who has placements", () => {
     store.getState().addPlacement("t1", { memberId: "a", date: MON, hours: 8 });
     store.getState().removeMember("a");
     expect(store.getState().members.find((m) => m.id === "a")?.archivedAt).toBeDefined();
   });
-  it("removes a member without placements, also from tasks", () => {
+  it("STR-08 removes a member without placements, also from tasks", () => {
     store.getState().removeMember("a");
     expect(store.getState().members.map((m) => m.id)).toEqual(["b"]);
     expect(first().memberIds).toEqual([]);
+  });
+});
+
+describe("editing", () => {
+  const s = () => store.getState();
+
+  it("STR-11 keeps the holiday list sorted and unique", () => {
+    s().updateSettings({ holidays: [] });
+    s().addHoliday(WED);
+    s().addHoliday(MON);
+    s().addHoliday(WED);
+    expect(s().settings.holidays).toEqual([MON, WED]);
+    s().removeHoliday(MON);
+    expect(s().settings.holidays).toEqual([WED]);
+  });
+  it("STR-12 reorders members, skipping archived ones", () => {
+    store.setState({ members: [member("a"), { ...member("x"), archivedAt: MON }, member("b")] });
+    s().moveMember("b", "up");
+    expect(s().members.map((m) => m.id)).toEqual(["b", "x", "a"]);
+    s().moveMember("b", "up");
+    s().moveMember("nobody", "down");
+    expect(s().members.map((m) => m.id)).toEqual(["b", "x", "a"]);
+  });
+  it("STR-13 adds, changes and removes members, teams and projects", () => {
+    s().addMember(member("c"));
+    s().updateMember("c", { lastName: "C" });
+    s().addTeam({ id: "team", name: "T", color: "#000000" });
+    s().updateTeam("team", { name: "U" });
+    s().addProject({ id: "p9", name: "P", color: "#000000" });
+    s().updateProject("p9", { name: "Q" });
+    expect([s().members.at(-1)?.lastName, s().teams[0].name, s().projects.at(-1)?.name]).toEqual([
+      "C", "U", "Q",
+    ]);
+    s().removeTeam("team");
+    expect(s().teams).toEqual([]);
+  });
+  it("STR-14 records history when a task is added or estimated anew, and drops it with the task", () => {
+    s().addTask(task({ id: "t2" }));
+    s().updateTask("t2", { estimatedHours: 48 });
+    s().updateTask("nothing", { estimatedHours: 1 });
+    expect(s().taskHistory).toEqual([expect.objectContaining({ taskId: "t2", estimatedHours: 48 })]);
+    s().setProgress("t2", 30);
+    expect(s().taskHistory[0].progressPct).toBe(30);
+    s().removeTask("t2");
+    expect(s().taskHistory).toEqual([]);
+  });
+  it("STR-15 changes planned hours and removes one day", () => {
+    store.setState({ tasks: [task({ placements: examplePlacements() })] });
+    s().setPlacementHours("t1", "a", WED, 4);
+    s().removePlacement("t1", "a", FRI);
+    expect(first().placements.map((p) => p.hours)).toEqual([8, 8, 4, 8]);
+    s().clearActual("t1", "a", MON);
+    expect(first().placements[0]).toEqual({ memberId: "a", date: MON, hours: 8 });
+  });
+  it("STR-16 applies a handover only when it is valid", () => {
+    store.setState({ tasks: [task({ placements: examplePlacements() })] });
+    const input = { taskId: "t1", fromId: "a", toId: "a", startDate: WED, splitPartial: true };
+    expect(s().handOver(input).ok).toBe(false);
+    expect(first().memberIds).toEqual(["a"]);
+    expect(s().handOver({ ...input, toId: "b" }).ok).toBe(true);
+    expect(first().memberIds).toEqual(["a", "b"]);
+  });
+  it("STR-17 corrects who did a day only when it is valid", () => {
+    store.setState({ tasks: [task({ placements: examplePlacements() })] });
+    const input = { taskId: "t1", date: MON, fromId: "a", toId: "a" };
+    expect(s().movePlacement(input).ok).toBe(false);
+    expect(s().movePlacement({ ...input, toId: "b" }).ok).toBe(true);
+    expect(first().placements.find((p) => p.date === MON)?.memberId).toBe("b");
+  });
+  it("STR-18 saves and removes a baseline", () => {
+    const saved = s().saveBaseline({ projectId: "p1", today: MON });
+    expect(saved.ok).toBe(true);
+    expect(s().saveBaseline({ projectId: "p1", today: MON }).ok).toBe(false);
+    expect(s().baselines).toHaveLength(1);
+    s().removeBaseline(s().baselines[0].id);
+    expect(s().baselines).toEqual([]);
+  });
+  it("STR-19 replaces everything when data is loaded", () => {
+    s().saveBaseline({ projectId: "p1", today: MON });
+    const { members, projects, settings } = s();
+    s().loadData({ members, projects, settings, tasks: [] });
+    expect([s().tasks, s().baselines, s().teams]).toEqual([[], [], []]);
   });
 });
 
@@ -80,12 +162,12 @@ describe("saved data from before versioning", () => {
     await store.persist.rehydrate();
     return original;
   };
-  it("is converted", async () => {
+  it("STR-09 is converted", async () => {
     await load([{ id: "t9", title: "x", deadline: MON, estimatedHours: 1, placements: [] }]);
     expect(first().workStatus).toBe("todo");
     expect(memory.has("timebox-planner-backup-v0")).toBe(false);
   });
-  it("is kept aside when it can't be converted", async () => {
+  it("STR-10 is kept aside when it can't be converted", async () => {
     const original = await load([{ id: "t9", title: "x", deadline: "bad" }]);
     expect(memory.get("timebox-planner-backup-v0")).toBe(original);
   });

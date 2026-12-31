@@ -36,13 +36,18 @@ npm run dev
 
 http://localhost:3000 を開きます。
 
-変更後は、次の3つを確認します。公開時にもテストを実行し、失敗すると公開しません。
+変更後は、次で確認します。
 
 ```bash
-npm test
-npm run lint
+npm test               # テスト
+npm run test:watch     # 変更に追従してテスト
+npm run test:coverage  # 網羅率つき（coverage/index.html）
+npm run check          # lint、型チェック、網羅率つきテストを一括
 npm run build
 ```
+
+テストは `src/` 内の `*.test.ts(x)` です。画面部品のテストは先頭に `// @vitest-environment happy-dom` を書きます。
+push と PR では GitHub Actions が `npm run check` を実行し、失敗すると公開しません。
 
 `npm run build` は、静的ファイルを `out/` に出力します。
 
