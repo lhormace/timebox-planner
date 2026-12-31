@@ -152,7 +152,7 @@ export function TimelineGrid({
           </tr>
         </thead>
         <tbody>
-          {members.map((member) => (
+          {members.filter((m) => !m.archivedAt).map((member) => (
             <tr key={member.id}>
               <td className="sticky left-0 z-10 bg-white border border-gray-200 px-3 py-1">
                 <div className="flex items-center gap-2 min-w-0">

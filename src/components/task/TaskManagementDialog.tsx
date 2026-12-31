@@ -90,7 +90,11 @@ export function TaskManagementDialog({ onClose, onEditTask }: Props) {
                     編集
                   </button>
                   <button
-                    onClick={() => removeTask(t.id)}
+                    onClick={() => {
+                      if (confirm(`「${t.title}」を削除しますか？ 入力した実績も削除されます。`)) {
+                        removeTask(t.id);
+                      }
+                    }}
                     className="text-gray-400 hover:text-red-500 text-xs px-1.5 py-1 transition-colors"
                     title="削除"
                   >

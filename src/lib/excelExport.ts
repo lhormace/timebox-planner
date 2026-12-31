@@ -11,9 +11,10 @@ import {
   getProjectTasks,
   isTaskWithinProjectWindow,
   getProjectFinance,
-  getProjectProgress,
+  getPlacementRate,
   getProjectMemberBreakdown,
 } from "@/lib/projectFinance";
+import { toIsoDate } from "@/lib/dates";
 import { getMemberFullName } from "@/lib/member";
 
 function dateLabel(iso: string | undefined): string {
@@ -22,8 +23,8 @@ function dateLabel(iso: string | undefined): string {
 
 export function exportProjectReport(project: Project, tasks: Task[], members: Member[]) {
   const projectTasks = getProjectTasks(tasks, project.id);
-  const finance = getProjectFinance(tasks, members, project);
-  const progress = getProjectProgress(tasks, project.id);
+  const finance = getProjectFinance(tasks, members, project, toIsoDate(new Date()));
+  const placementRate = getPlacementRate(tasks, project.id);
   const memberBreakdown = getProjectMemberBreakdown(tasks, members, project.id);
 
   const wb = XLSX.utils.book_new();
@@ -34,7 +35,7 @@ export function exportProjectReport(project: Project, tasks: Task[], members: Me
     ["開始日", dateLabel(project.startDate)],
     ["終了日", dateLabel(project.endDate)],
     [],
-    ["進捗率(%)", Math.round(progress * 10) / 10],
+    ["配置率(%)", Math.round(placementRate * 10) / 10],
     ["積算費用(円)", Math.round(finance.cost)],
     ["予算(円)", finance.budget ?? ""],
     ["損益(円)", finance.margin !== undefined ? Math.round(finance.margin) : ""],
@@ -74,8 +75,8 @@ export function exportProjectReport(project: Project, tasks: Task[], members: Me
     ["担当者", "予定時間(h)", "実績時間(h)", "差分(%)", "コスト(円)"],
     ...memberBreakdown.map((row) => {
       const variance =
-        row.actualHours !== undefined && row.plannedHours > 0
-          ? Math.round(((row.actualHours - row.plannedHours) / row.plannedHours) * 1000) / 10
+        row.actualHours !== undefined && row.plannedRecorded > 0
+          ? Math.round(((row.actualHours - row.plannedRecorded) / row.plannedRecorded) * 1000) / 10
           : "";
       return [
         getMemberFullName(row.member),

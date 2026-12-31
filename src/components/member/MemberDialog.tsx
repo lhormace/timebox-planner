@@ -145,7 +145,9 @@ function MemberForm({
 type Props = { onClose: () => void };
 
 export function MemberDialog({ onClose }: Props) {
-  const { members, teams, addMember, updateMember, removeMember, moveMember } = usePlannerStore();
+  const { members, teams, tasks, addMember, updateMember, removeMember, moveMember } =
+    usePlannerStore();
+  const activeMembers = members.filter((m) => !m.archivedAt);
   const [form, setForm] = useState<FormState>(emptyForm(PRESET_COLORS[0]));
   const [editingId, setEditingId] = useState<string | undefined>();
   const [editForm, setEditForm] = useState<FormState>(emptyForm(PRESET_COLORS[0]));
@@ -180,6 +182,16 @@ export function MemberDialog({ onClose }: Props) {
       dailyRateJpy: m.dailyRateJpy !== undefined ? String(m.dailyRateJpy) : "",
       color: m.color,
     });
+  };
+
+  const handleRemove = (member: Member) => {
+    const placements = tasks.flatMap((t) => t.placements.filter((p) => p.memberId === member.id));
+    const name = getMemberFullName(member);
+    const message =
+      placements.length > 0
+        ? `${name}には配置が${placements.length}件あるため、削除せず「利用停止」にします。一覧とタイムラインに表示されなくなります（実績と予定は残ります）。よろしいですか？`
+        : `${name}を削除しますか？`;
+    if (confirm(message)) removeMember(member.id);
   };
 
   const saveEdit = () => {
@@ -217,10 +229,10 @@ export function MemberDialog({ onClose }: Props) {
 
           {/* Member list */}
           <div className="space-y-1 max-h-72 overflow-y-auto">
-            {members.length === 0 && (
+            {activeMembers.length === 0 && (
               <p className="text-xs text-gray-400 text-center py-4">メンバーがいません</p>
             )}
-            {members.map((m, index) =>
+            {activeMembers.map((m, index) =>
               editingId === m.id ? (
                 <div key={m.id} className="bg-gray-50 rounded px-3 py-2 space-y-2">
                   <MemberForm
@@ -255,7 +267,7 @@ export function MemberDialog({ onClose }: Props) {
                       </button>
                       <button
                         onClick={() => moveMember(m.id, "down")}
-                        disabled={index === members.length - 1}
+                        disabled={index === activeMembers.length - 1}
                         className="text-gray-400 hover:text-indigo-500 disabled:opacity-20 disabled:hover:text-gray-400 leading-none text-[10px]"
                         title="下に移動"
                       >
@@ -295,7 +307,7 @@ export function MemberDialog({ onClose }: Props) {
                       ✎
                     </button>
                     <button
-                      onClick={() => removeMember(m.id)}
+                      onClick={() => handleRemove(m)}
                       className="text-gray-400 hover:text-red-500 text-xs px-1 transition-colors"
                       title="削除"
                     >

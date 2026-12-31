@@ -1,6 +1,13 @@
 import { isAfter, isBefore, parseISO } from "date-fns";
 import { Member, Placement, Project, Task } from "@/types";
 import { getEffectiveHours, getCompletionDate } from "@/lib/planner";
+import {
+  getFuturePlacements,
+  getRemainingHours,
+  getTaskVariance,
+  sumVariance,
+  Variance,
+} from "@/lib/variance";
 
 export function getProjectTasks(tasks: Task[], projectId: string): Task[] {
   return tasks.filter((t) => t.projectId === projectId);
@@ -45,17 +52,57 @@ export function hasUnratedAssignee(tasks: Task[], members: Member[], projectId: 
   return projectTasks.some((t) => t.placements.some((p) => !rateByMember.get(p.memberId)));
 }
 
-// Progress = effective hours / estimated hours across the project's tasks.
-// "Effective" hours use the recorded actual where one exists (so a placement
-// that ran over or under plan moves progress accordingly) and fall back to
-// the scheduled hours otherwise. Not capped at 100% — an overrun should show
-// as such rather than being hidden at the ceiling.
-export function getProjectProgress(tasks: Task[], projectId: string): number {
+// Placement rate = effective hours / estimated hours across the project's
+// tasks: how much of the estimate is scheduled or already worked. "Effective"
+// hours use the recorded actual where one exists and the scheduled hours
+// otherwise. Not capped at 100%. This is not progress (see lib/variance).
+export function getPlacementRate(tasks: Task[], projectId: string): number {
   const projectTasks = getProjectTasks(tasks, projectId);
   const estimated = projectTasks.reduce((s, t) => s + t.estimatedHours, 0);
   if (estimated === 0) return 0;
   const effective = projectTasks.reduce((s, t) => s + getEffectiveHours(t), 0);
   return (effective / estimated) * 100;
+}
+
+const hourlyRates = (members: Member[]) =>
+  new Map(members.map((m) => [m.id, (m.dailyRateJpy ?? 0) / 8]));
+
+// Cost of the hours actually worked.
+export function getActualCost(tasks: Task[], members: Member[], projectId: string): number {
+  const rates = hourlyRates(members);
+  return getProjectTasks(tasks, projectId)
+    .flatMap((t) => t.placements)
+    .reduce((sum, p) => sum + (p.actualHours ?? 0) * (rates.get(p.memberId) ?? 0), 0);
+}
+
+// Actual cost plus the remaining hours of each task, priced at the average
+// rate of the work still scheduled (or of the assignees if nothing is).
+// Members without a rate count as 0.
+export function getForecastCost(
+  tasks: Task[],
+  members: Member[],
+  projectId: string,
+  today: string
+): number {
+  const rates = hourlyRates(members);
+  const rateOf = (id: string) => rates.get(id) ?? 0;
+  const remaining = getProjectTasks(tasks, projectId).reduce((sum, task) => {
+    const future = getFuturePlacements(task, today);
+    const futureHours = future.reduce((s, p) => s + p.hours, 0);
+    const assignees = task.memberIds ?? [];
+    const rate =
+      futureHours > 0
+        ? future.reduce((s, p) => s + p.hours * rateOf(p.memberId), 0) / futureHours
+        : assignees.length > 0
+          ? assignees.reduce((s, id) => s + rateOf(id), 0) / assignees.length
+          : 0;
+    return sum + getRemainingHours(task) * rate;
+  }, 0);
+  return getActualCost(tasks, members, projectId) + remaining;
+}
+
+export function getProjectVariance(tasks: Task[], projectId: string, today: string): Variance {
+  return sumVariance(getProjectTasks(tasks, projectId).map((t) => getTaskVariance(t, today)));
 }
 
 export type ProjectFinance = {
@@ -66,9 +113,17 @@ export type ProjectFinance = {
   breakEven: boolean | undefined; // cost <= budget (marginRate >= 0%)
   targetMarginRate: number | undefined;
   meetsTarget: boolean | undefined; // marginRate >= targetMarginRate
+  actualCost: number;
+  forecastCost: number;
+  forecastMarginRate: number | undefined;
 };
 
-export function getProjectFinance(tasks: Task[], members: Member[], project: Project): ProjectFinance {
+export function getProjectFinance(
+  tasks: Task[],
+  members: Member[],
+  project: Project,
+  today: string
+): ProjectFinance {
   const cost = getProjectCost(tasks, members, project.id);
   const budget = project.budgetJpy;
   const margin = budget !== undefined ? budget - cost : undefined;
@@ -77,13 +132,28 @@ export function getProjectFinance(tasks: Task[], members: Member[], project: Pro
   const targetMarginRate = project.targetMarginRate;
   const meetsTarget =
     marginRate !== undefined && targetMarginRate !== undefined ? marginRate >= targetMarginRate : undefined;
-  return { cost, budget, margin, marginRate, breakEven, targetMarginRate, meetsTarget };
+  const actualCost = getActualCost(tasks, members, project.id);
+  const forecastCost = getForecastCost(tasks, members, project.id, today);
+  const forecastMarginRate = budget ? ((budget - forecastCost) / budget) * 100 : undefined;
+  return {
+    cost,
+    budget,
+    margin,
+    marginRate,
+    breakEven,
+    targetMarginRate,
+    meetsTarget,
+    actualCost,
+    forecastCost,
+    forecastMarginRate,
+  };
 }
 
 export type ProjectMemberBreakdown = {
   member: Member;
   plannedHours: number;
   actualHours: number | undefined; // undefined when nothing recorded yet
+  plannedRecorded: number; // planned hours of the placements that have actuals
   cost: number; // based on planned hours, same basis as getProjectCost
 };
 
@@ -111,8 +181,9 @@ export function getProjectMemberBreakdown(
     const recorded = placements.filter((p) => p.actualHours !== undefined);
     const actualHours =
       recorded.length > 0 ? recorded.reduce((s, p) => s + (p.actualHours ?? 0), 0) : undefined;
+    const plannedRecorded = recorded.reduce((s, p) => s + p.hours, 0);
     const cost = member.dailyRateJpy ? (plannedHours / 8) * member.dailyRateJpy : 0;
-    rows.push({ member, plannedHours, actualHours, cost });
+    rows.push({ member, plannedHours, actualHours, plannedRecorded, cost });
   }
   return rows.sort((a, b) => b.plannedHours - a.plannedHours);
 }

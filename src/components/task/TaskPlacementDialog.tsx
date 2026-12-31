@@ -8,6 +8,12 @@ import { Task } from "@/types";
 import { getCompletionDate, getPlacedHours } from "@/lib/planner";
 import { taskBlockStyle } from "@/lib/taskStyle";
 import { getMemberFullName } from "@/lib/member";
+import { toIsoDate } from "@/lib/dates";
+import { getForecastDate, getTaskVariance } from "@/lib/variance";
+import { ActualEntryForm } from "@/components/task/ActualEntryForm";
+import { PlacementRow } from "@/components/task/PlacementRow";
+import { ProgressControl } from "@/components/task/ProgressControl";
+import { VarianceSummary } from "@/components/task/VarianceSummary";
 import {
   Dialog,
   DialogContent,
@@ -33,19 +39,13 @@ type Props = {
 };
 
 export function TaskPlacementDialog({ task, onClose, onEdit }: Props) {
-  const {
-    projects,
-    members,
-    addPlacement,
-    removePlacement,
-    removeTask,
-    setPlacementActualHours,
-    setPlacementHours,
-  } = usePlannerStore();
+  const { projects, members, addPlacement, removeTask } = usePlannerStore();
+  const today = toIsoDate(new Date());
+  const [rowError, setRowError] = useState("");
 
   const assignedMembers = members.filter((m) => task.memberIds?.includes(m.id));
 
-  const [newMemberId, setNewMemberId] = useState(assignedMembers[0]?.id ?? "");
+  const [newMemberId, setNewMemberId] = useState(assignedMembers.find((m) => !m.archivedAt)?.id ?? "");
   const [newDate, setNewDate] = useState("");
   const [newHours, setNewHours] = useState(8);
 
@@ -56,7 +56,8 @@ export function TaskPlacementDialog({ task, onClose, onEdit }: Props) {
   const completionDate = getCompletionDate(task);
   const isLate = !!completionDate && isAfter(parseISO(completionDate), parseISO(task.deadline));
 
-  const memberItems = Object.fromEntries(assignedMembers.map((m) => [m.id, getMemberFullName(m)]));
+  const placeableMembers = assignedMembers.filter((m) => !m.archivedAt);
+  const memberItems = Object.fromEntries(placeableMembers.map((m) => [m.id, getMemberFullName(m)]));
 
   const handleAdd = () => {
     if (!newMemberId || !newDate || newHours <= 0) return;
@@ -71,7 +72,7 @@ export function TaskPlacementDialog({ task, onClose, onEdit }: Props) {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <span
@@ -107,75 +108,36 @@ export function TaskPlacementDialog({ task, onClose, onEdit }: Props) {
           </Badge>
         </div>
 
+        <VarianceSummary
+          variance={getTaskVariance(task, today)}
+          forecastDate={getForecastDate(task, today)}
+        />
+        <ProgressControl task={task} today={today} />
+
         {/* Existing placements */}
         <div className="space-y-1 max-h-48 overflow-y-auto">
-          <p className="text-xs font-medium text-gray-500 mb-1">配置済みの日（予定h / 実績h）</p>
+          <p className="text-xs font-medium text-gray-500 mb-1">配置済みの日（予定h / 実績h / 差）</p>
           {sortedPlacements.length === 0 && (
             <p className="text-xs text-gray-400">まだ配置されていません</p>
           )}
-          {sortedPlacements.map((p) => {
-            const placementMember = members.find((m) => m.id === p.memberId);
-            return (
-              <div
-                key={`${p.memberId}-${p.date}`}
-                className="flex items-center justify-between bg-gray-50 rounded px-3 py-1.5"
-              >
-                <span className="text-sm flex items-center gap-1.5">
-                  <span
-                    className="w-2 h-2 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: placementMember?.color }}
-                  />
-                  {placementMember ? getMemberFullName(placementMember) : "不明"} ・{" "}
-                  {format(parseISO(p.date), "M月d日(E)", { locale: ja })}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    min={0.5}
-                    max={24}
-                    step={0.5}
-                    defaultValue={p.hours}
-                    onBlur={(e) => {
-                      const v = Number(e.target.value);
-                      if (v > 0) setPlacementHours(task.id, p.memberId, p.date, v);
-                    }}
-                    className="w-16 h-6 text-xs px-1.5 font-medium"
-                  />
-                  <span className="text-gray-300">/</span>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={24}
-                    step={0.5}
-                    placeholder="実績"
-                    defaultValue={p.actualHours ?? ""}
-                    onBlur={(e) => {
-                      const v = e.target.value;
-                      setPlacementActualHours(
-                        task.id,
-                        p.memberId,
-                        p.date,
-                        v === "" ? undefined : Number(v)
-                      );
-                    }}
-                    className="w-16 h-6 text-xs px-1.5"
-                  />
-                  <button
-                    onClick={() => removePlacement(task.id, p.memberId, p.date)}
-                    className="text-gray-400 hover:text-red-500 text-xs px-1"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+          {sortedPlacements.map((p) => (
+            <PlacementRow
+              key={`${p.memberId}-${p.date}`}
+              task={task}
+              placement={p}
+              today={today}
+              onError={setRowError}
+            />
+          ))}
         </div>
+        {rowError && <p className="text-xs text-red-500">{rowError}</p>}
+
+        <ActualEntryForm task={task} today={today} />
 
         {/* Add new placement */}
         <div className="border-t pt-3 space-y-2">
           <p className="text-xs font-medium text-gray-500">日を追加</p>
-          {assignedMembers.length === 0 ? (
+          {placeableMembers.length === 0 ? (
             <p className="text-xs text-gray-400">
               担当者が未定のため配置できません。先に「編集」から担当者を割り当ててください。
             </p>
@@ -192,7 +154,7 @@ export function TaskPlacementDialog({ task, onClose, onEdit }: Props) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {assignedMembers.map((m) => (
+                    {placeableMembers.map((m) => (
                       <SelectItem key={m.id} value={m.id}>{getMemberFullName(m)}</SelectItem>
                     ))}
                   </SelectContent>
@@ -229,7 +191,11 @@ export function TaskPlacementDialog({ task, onClose, onEdit }: Props) {
             variant="ghost"
             size="sm"
             className="text-red-500 hover:text-red-600 hover:bg-red-50"
-            onClick={() => { removeTask(task.id); onClose(); }}
+            onClick={() => {
+              if (!confirm(`「${task.title}」を削除しますか？ 入力した実績も削除されます。`)) return;
+              removeTask(task.id);
+              onClose();
+            }}
           >
             タスクを削除
           </Button>

@@ -10,6 +10,9 @@ export type Member = {
   color: string;
   // Cost basis for project cost roll-ups (人日単価).
   dailyRateJpy?: number;
+  // Set instead of deleting a member who has placements, so recorded work
+  // is kept. Archived members are hidden from the grid and pickers.
+  archivedAt?: string; // YYYY-MM-DD
 };
 
 export type Team = {
@@ -35,6 +38,9 @@ export type Project = {
 
 export type TaskTexture = "none" | "stripes" | "dots" | "grid";
 
+export type WorkStatus = "todo" | "doing" | "review" | "done" | "on_hold";
+export type Priority = "high" | "medium" | "low";
+
 export type Task = {
   id: string;
   title: string;
@@ -50,13 +56,21 @@ export type Task = {
   // distinguishable on the grid; editable afterwards.
   color?: string;
   texture?: TaskTexture;
+  // Hand-entered progress (integer 0-100). Unset and 0 are different things.
+  progressPct?: number;
+  workStatus: WorkStatus;
+  completedOn?: string; // YYYY-MM-DD
+  priority: Priority;
+  description?: string;
+  tags: string[];
+  reminderDaysBefore?: number[];
 };
 
 // A placement is one "block" on the grid: member × day × hours
 export type Placement = {
   memberId: string;
   date: string;   // YYYY-MM-DD
-  hours: number;  // planned hours, 0 < hours <= 8
+  hours: number;  // planned hours, 0 <= hours <= 24; 0 = unplanned work
   // Actual hours worked, entered after the fact — left unset until someone
   // records it. Used to compute planned-vs-actual variance.
   actualHours?: number;

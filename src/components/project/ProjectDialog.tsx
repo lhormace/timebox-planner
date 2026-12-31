@@ -125,11 +125,20 @@ function ProjectForm({
 type Props = { onClose: () => void };
 
 export function ProjectDialog({ onClose }: Props) {
-  const { projects, addProject, updateProject, removeProject } = usePlannerStore();
+  const { projects, tasks, addProject, updateProject, removeProject } = usePlannerStore();
   const [form, setForm] = useState<FormState>(emptyForm(PRESET_COLORS[0]));
   const [editingId, setEditingId] = useState<string | undefined>();
   const [editForm, setEditForm] = useState<FormState>(emptyForm(PRESET_COLORS[0]));
   const [detailProject, setDetailProject] = useState<Project | undefined>();
+
+  const handleRemove = (project: Project) => {
+    const count = tasks.filter((t) => t.projectId === project.id).length;
+    const message =
+      count > 0
+        ? `「${project.name}」を削除しますか？ このプロジェクトのタスク${count}件と、入力した実績も削除されます。`
+        : `「${project.name}」を削除しますか？`;
+    if (confirm(message)) removeProject(project.id);
+  };
 
   const handleAdd = () => {
     if (!form.name.trim()) return;
@@ -221,7 +230,7 @@ export function ProjectDialog({ onClose }: Props) {
                       ✎
                     </button>
                     <button
-                      onClick={() => removeProject(p.id)}
+                      onClick={() => handleRemove(p)}
                       className="text-gray-400 hover:text-red-500 text-xs px-1 transition-colors"
                       title="削除"
                     >

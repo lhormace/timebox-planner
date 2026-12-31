@@ -1,20 +1,16 @@
-import { Member, Project, Task, PlannerSettings, Team } from "@/types";
+import { normalizePlannerData, PlannerData } from "@/lib/normalize";
 
-export type PlannerData = {
-  members: Member[];
-  projects: Project[];
-  teams: Team[];
-  tasks: Task[];
-  settings: PlannerSettings;
-};
+export type { PlannerData };
+
+export const SCHEMA_VERSION = 2;
 
 export type ExportedFile = PlannerData & {
-  schemaVersion: 1;
+  schemaVersion: typeof SCHEMA_VERSION;
   exportedAt: string;
 };
 
 export function buildExport(data: PlannerData): ExportedFile {
-  return { schemaVersion: 1, exportedAt: new Date().toISOString(), ...data };
+  return { schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), ...data };
 }
 
 export function exportFileName(): string {
@@ -32,9 +28,11 @@ export function parseImport(json: string): PlannerData {
   if (!data || typeof data !== "object") {
     throw new Error("ファイルの形式が不正です");
   }
-  const { members, projects, teams, tasks, settings } = data as Partial<PlannerData>;
-  if (!Array.isArray(members) || !Array.isArray(projects) || !Array.isArray(tasks) || !settings) {
-    throw new Error("ファイルの形式が不正です（members/projects/tasks/settingsが必要）");
+  const version = (data as { schemaVersion?: unknown }).schemaVersion;
+  if (typeof version === "number" && version > SCHEMA_VERSION) {
+    throw new Error("新しい版で作られたファイルです。このバージョンでは読み込めません");
   }
-  return { members, projects, teams: Array.isArray(teams) ? teams : [], tasks, settings };
+  const result = normalizePlannerData(data);
+  if (!result.ok) throw new Error(result.message);
+  return result.value;
 }

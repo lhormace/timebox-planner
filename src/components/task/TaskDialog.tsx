@@ -89,6 +89,9 @@ export function TaskDialog({ open, task, onClose }: Props) {
         estimatedHours,
         deadline,
         placements: [],
+        workStatus: "todo",
+        priority: "medium",
+        tags: [],
         color,
         texture,
       });
@@ -135,7 +138,9 @@ export function TaskDialog({ open, task, onClose }: Props) {
                 {members.length === 0 && (
                   <p className="text-xs text-gray-400">メンバーがいません</p>
                 )}
-                {members.map((m) => {
+                {members
+                  .filter((m) => !m.archivedAt || memberIds.includes(m.id))
+                  .map((m) => {
                   const selected = memberIds.includes(m.id);
                   return (
                     <button

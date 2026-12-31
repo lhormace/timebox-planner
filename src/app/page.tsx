@@ -12,6 +12,7 @@ import { CellAssignDialog } from "@/components/task/CellAssignDialog";
 import { MemberDialog } from "@/components/member/MemberDialog";
 import { ProjectDialog } from "@/components/project/ProjectDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { StorageNotice } from "@/components/settings/StorageNotice";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -138,6 +139,8 @@ function Planner() {
         </div>
       </header>
 
+      <StorageNotice />
+
       {/* Navigation */}
       <div className="bg-white border-b border-gray-200 px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button variant="outline" size="sm" onClick={() => setStartDate((d) => subDays(d, rangeDays))}>
@@ -181,7 +184,7 @@ function Planner() {
 
       {/* Member legend */}
       <div className="px-6 py-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-        {members.map((m) => {
+        {members.filter((m) => !m.archivedAt).map((m) => {
           const finishDate = getMemberFinishDate(tasks, m.id);
           return (
             <div key={m.id} className="flex items-center gap-1.5 whitespace-nowrap">

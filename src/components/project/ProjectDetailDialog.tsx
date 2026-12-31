@@ -9,10 +9,11 @@ import {
   getProjectTasks,
   isTaskWithinProjectWindow,
   getProjectFinance,
-  getProjectProgress,
+  getPlacementRate,
   getProjectMemberBreakdown,
   hasUnratedAssignee,
 } from "@/lib/projectFinance";
+import { toIsoDate } from "@/lib/dates";
 import { getMemberFullName } from "@/lib/member";
 import { exportProjectReport } from "@/lib/excelExport";
 import {
@@ -36,8 +37,8 @@ export function ProjectDetailDialog({ project, onClose }: Props) {
   const { tasks, members } = usePlannerStore();
 
   const projectTasks = getProjectTasks(tasks, project.id);
-  const finance = getProjectFinance(tasks, members, project);
-  const progress = getProjectProgress(tasks, project.id);
+  const finance = getProjectFinance(tasks, members, project, toIsoDate(new Date()));
+  const placementRate = getPlacementRate(tasks, project.id);
   const unrated = hasUnratedAssignee(tasks, members, project.id);
   const memberBreakdown = getProjectMemberBreakdown(tasks, members, project.id);
   const sortedTasks = [...projectTasks].sort((a, b) => a.deadline.localeCompare(b.deadline));
@@ -82,14 +83,14 @@ export function ProjectDetailDialog({ project, onClose }: Props) {
         {/* Status: progress / cost / margin / break-even */}
         <div className="grid grid-cols-2 gap-2">
           <div className="bg-gray-50 rounded px-3 py-2">
-            <p className="text-[11px] text-gray-500">進捗率（実績入力があれば実績時間、なければ予定時間 ÷ 見積時間）</p>
-            <p className={"text-lg font-bold " + (progress > 100 ? "text-amber-600" : "text-gray-800")}>
-              {progress.toFixed(0)}%
+            <p className="text-[11px] text-gray-500">配置率（実績入力があれば実績時間、なければ予定時間 ÷ 見積時間）</p>
+            <p className={"text-lg font-bold " + (placementRate > 100 ? "text-amber-600" : "text-gray-800")}>
+              {placementRate.toFixed(0)}%
             </p>
             <div className="mt-1 h-1.5 rounded-full bg-gray-200 overflow-hidden">
               <div
-                className={cn("h-full rounded-full", progress > 100 ? "bg-amber-500" : "bg-indigo-500")}
-                style={{ width: `${Math.min(100, progress)}%` }}
+                className={cn("h-full rounded-full", placementRate > 100 ? "bg-amber-500" : "bg-indigo-500")}
+                style={{ width: `${Math.min(100, placementRate)}%` }}
               />
             </div>
           </div>
@@ -147,10 +148,10 @@ export function ProjectDetailDialog({ project, onClose }: Props) {
             {memberBreakdown.length === 0 && (
               <p className="text-xs text-gray-400">配置がありません</p>
             )}
-            {memberBreakdown.map(({ member, plannedHours, actualHours, cost }) => {
+            {memberBreakdown.map(({ member, plannedHours, actualHours, plannedRecorded, cost }) => {
               const variancePct =
-                actualHours !== undefined && plannedHours > 0
-                  ? ((actualHours - plannedHours) / plannedHours) * 100
+                actualHours !== undefined && plannedRecorded > 0
+                  ? ((actualHours - plannedRecorded) / plannedRecorded) * 100
                   : undefined;
               return (
                 <div

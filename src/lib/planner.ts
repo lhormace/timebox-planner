@@ -4,9 +4,13 @@ import { Task } from "@/types";
 // The last placement date is when a task's work is actually scheduled to
 // finish — the real-world signal this tool exists to surface, as opposed to
 // the deadline (when it's due) or estimatedHours (how much work it is).
+// Days with only unplanned work (hours 0) don't count as scheduled.
 export function getCompletionDate(task: Task): string | undefined {
-  if (task.placements.length === 0) return undefined;
-  return task.placements.reduce((latest, p) => (p.date > latest ? p.date : latest), task.placements[0].date);
+  return latestDate(task.placements.filter((p) => p.hours > 0).map((p) => p.date));
+}
+
+function latestDate(dates: string[]): string | undefined {
+  return dates.length === 0 ? undefined : dates.reduce((latest, d) => (d > latest ? d : latest));
 }
 
 export function getPlacedHours(task: Task): number {
@@ -28,6 +32,7 @@ export function isFullyPlaced(task: Task): boolean {
 // A task is "at risk" if it's not fully scheduled yet, or if the work that
 // is scheduled finishes after the deadline.
 export function isAtRisk(task: Task): boolean {
+  if (task.workStatus === "done") return false;
   if (!isFullyPlaced(task)) return true;
   const completion = getCompletionDate(task);
   return !!completion && isAfter(parseISO(completion), parseISO(task.deadline));
@@ -38,9 +43,10 @@ export function isAtRisk(task: Task): boolean {
 export function getMemberFinishDate(tasks: Task[], memberId: string): string | undefined {
   const dates = tasks
     .filter((t) => t.memberIds?.includes(memberId))
-    .flatMap((t) => t.placements.filter((p) => p.memberId === memberId).map((p) => p.date));
-  if (dates.length === 0) return undefined;
-  return dates.reduce((latest, d) => (d > latest ? d : latest), dates[0]);
+    .flatMap((t) =>
+      t.placements.filter((p) => p.memberId === memberId && p.hours > 0).map((p) => p.date)
+    );
+  return latestDate(dates);
 }
 
 export type TaskStatus = "not_started" | "in_progress" | "on_track" | "overdue";
