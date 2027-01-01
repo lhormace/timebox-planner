@@ -40,7 +40,7 @@ describe("the authenticator apps of a person", () => {
     fireEvent.change(screen.getByLabelText("コード"), { target: { value: "123456" } });
     fireEvent.click(screen.getByText("登録する"));
     expect(await screen.findByText("予備")).toBeInTheDocument();
-    expect(mfa.enroll).toHaveBeenCalledWith({ factorType: "totp", friendlyName: "予備" });
+    expect(mfa.enroll).toHaveBeenCalledWith({ factorType: "totp", issuer: "Timebox Planner", friendlyName: "予備" });
     expect(mfa.unenroll).not.toHaveBeenCalled();
   });
   it("MFA-03 removes one of two, but never the last", async () => {

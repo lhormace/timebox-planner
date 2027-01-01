@@ -134,7 +134,7 @@ export function EnrollStep({ done, name }: Step & { name?: string }) {
         if (f.status !== "verified") await mfa.unenroll({ factorId: f.id });
       }
       if (stale) return;
-      const { data, error } = await mfa.enroll({ factorType: "totp", friendlyName: name ?? `totp-${Date.now()}` });
+      const { data, error } = await mfa.enroll({ factorType: "totp", issuer: "Timebox Planner", friendlyName: name ?? `totp-${Date.now()}` });
       if (stale) return;
       if (error || !data) setFailed(true);
       else setFactor({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
