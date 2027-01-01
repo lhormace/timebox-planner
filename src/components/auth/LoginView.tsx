@@ -70,7 +70,11 @@ export function LoginView() {
         <p className="text-xs text-gray-500">ベータ版です。無料ですが、サービスは予告なく終了することがあります。<Link href="/privacy" className="ml-1 underline">個人情報の取り扱い</Link></p>
         <div className="flex items-center justify-between border-t pt-3 text-xs">
           {/* Without a sign-in there is no timeline to go back to. */}
-          {!isServerConfigured || session.phase === "ready" || (session.phase !== "loading" && isTrial()) ? (
+          {session.phase === "ready" ? (
+            // A full load: finishing the first registration raises no sign-in event, so the
+            // rest of the app still takes this browser as signed out until it reads again.
+            <a href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`} className="text-indigo-600 hover:underline">← タイムラインに戻る</a>
+          ) : !isServerConfigured || (session.phase !== "loading" && isTrial()) ? (
             <Link href="/" className="text-indigo-600 hover:underline">← タイムラインに戻る</Link>
           ) : (
             <Link href="/" className="text-indigo-600 hover:underline">← トップへ</Link>
