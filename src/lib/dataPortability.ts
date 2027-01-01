@@ -7,11 +7,20 @@ export const SCHEMA_VERSION = 5;
 export type ExportedFile = PlannerData & {
   schemaVersion: typeof SCHEMA_VERSION;
   exportedAt: string;
+  amountsOmitted?: true; // saved by someone who isn't allowed to see them
 };
 
-export function buildExport(data: PlannerData): ExportedFile {
-  return { schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), ...data };
+export function buildExport(data: PlannerData, amountsOmitted = false): ExportedFile {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    ...(amountsOmitted && { amountsOmitted: true as const }),
+    ...data,
+  };
 }
+
+// For a file that parseImport accepted.
+export const omitsAmounts = (json: string) => JSON.parse(json).amountsOmitted === true;
 
 export function exportFileName(): string {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");

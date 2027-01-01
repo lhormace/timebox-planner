@@ -20,7 +20,7 @@
 - 当初計画の保存と比較、週ごとの推移
 - プロジェクトごとの配置・実績・見込み原価と、見込み原価による利益率
 - Excel出力（概要・タスク一覧・メンバー別工数）
-- データのJSONファイルへの保存と読み込み
+- データのJSONファイルへの保存と読み込み（ファイルはパスワードで暗号化する）
 
 操作方法は、アプリ内の「使い方」ページ（[`src/app/help/page.tsx`](src/app/help/page.tsx)）を参照してください。
 
@@ -83,3 +83,7 @@ Next.js（静的エクスポート）、React、TypeScript、Zustand、Tailwind 
 | `src/store/` | 状態管理とlocalStorageへの保存 |
 | `src/lib/` | 日付・祝日、原価計算、Excel出力などの処理 |
 | `src/types/` | 型定義 |
+
+## データの互換性
+
+データの形に触れる変更の前に、[DATA_COMPATIBILITY.md](DATA_COMPATIBILITY.md) を確認してください。

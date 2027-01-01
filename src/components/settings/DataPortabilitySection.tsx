@@ -6,10 +6,15 @@ import { buildExport, exportFileName, parseImport, PlannerData } from "@/lib/dat
 import { pickContracts } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { decryptFile, encryptFile, isEncrypted, MIN_PASSWORD } from "@/lib/fileCrypto";
+import { UnlockForm } from "@/components/settings/UnlockForm";
 import { useServerStatus } from "@/store/serverSync";
+import { ImportSection } from "@/components/settings/ImportSection";
 
 // Far above what the browser can store; reading more would only freeze the page.
-const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+// Encrypting adds about a third.
+const MAX_IMPORT_BYTES = 14 * 1024 * 1024;
 
 const JSON_ACCEPT = {
   description: "JSON",
@@ -33,10 +38,15 @@ export function DataPortabilitySection() {
   const store = usePlannerStore();
   // Loading a file into an account is a later step; saving a copy still works.
   const signedIn = useServerStatus((s) => s.accountName !== undefined);
+  const amountsOmitted = useServerStatus((s) => s.accountName !== undefined && s.canViewCost === false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fileHandleRef = useRef<FileSystemFileHandle | null>(null);
   const [linkedFileName, setLinkedFileName] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [password, setPassword] = useState("");
+  const [repeated, setRepeated] = useState("");
+  const [locked, setLocked] = useState<string>(); // an encrypted file waiting for its password
+  const canSave = password.length >= MIN_PASSWORD && password === repeated;
 
   const supportsFileSystemAccess =
     typeof window !== "undefined" && typeof window.showSaveFilePicker === "function";
@@ -55,8 +65,10 @@ export function DataPortabilitySection() {
     ...pickContracts(store),
   };
 
-  const writeToBlob = () => {
-    const blob = new Blob([JSON.stringify(buildExport(currentData), null, 2)], {
+  const encrypted = () => encryptFile(JSON.stringify(buildExport(currentData, amountsOmitted)), password);
+
+  const writeToBlob = async () => {
+    const blob = new Blob([await encrypted()], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
@@ -67,11 +79,18 @@ export function DataPortabilitySection() {
     URL.revokeObjectURL(url);
   };
 
-  const applyImport = (json: string) => {
+  const applyImport = async (content: string, secret?: string) => {
+    if (isEncrypted(content) && secret === undefined) {
+      setLocked(content);
+      setError("");
+      return;
+    }
     try {
+      const json = await decryptFile(content, secret ?? "");
       const data = parseImport(json);
       if (!confirm("現在のデータを読み込んだファイルの内容で上書きします。よろしいですか？")) return;
       loadData(data);
+      setLocked(undefined);
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "読み込みに失敗しました");
@@ -82,7 +101,7 @@ export function DataPortabilitySection() {
   // every load is a fresh file picker — there's no persistent "linked" file.
   const handleSave = async () => {
     if (!supportsFileSystemAccess) {
-      writeToBlob();
+      await writeToBlob();
       return;
     }
     try {
@@ -96,7 +115,7 @@ export function DataPortabilitySection() {
         setLinkedFileName(handle.name);
       }
       const writable = await handle.createWritable();
-      await writable.write(JSON.stringify(buildExport(currentData), null, 2));
+      await writable.write(await encrypted());
       await writable.close();
       setError("");
     } catch (e) {
@@ -134,10 +153,10 @@ export function DataPortabilitySection() {
   // False if the file was refused before reading it.
   async function importFile(file: File) {
     if (file.size > MAX_IMPORT_BYTES) {
-      setError("ファイルが大きすぎます（10MBまで）");
+      setError("ファイルが大きすぎます（14MBまで）");
       return false;
     }
-    applyImport(await file.text());
+    await applyImport(await file.text());
     return true;
   }
 
@@ -146,12 +165,27 @@ export function DataPortabilitySection() {
       <Label>データの保存・読み込み</Label>
 
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" className="flex-1" onClick={handleSave}>
+        <Input type="password" autoComplete="new-password" aria-label="保存するファイルのパスワード" placeholder={`パスワード（${MIN_PASSWORD}文字以上）`} value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Input type="password" autoComplete="new-password" aria-label="パスワードの確認" placeholder="もう一度" value={repeated} onChange={(e) => setRepeated(e.target.value)} />
+      </div>
+      <p className="text-xs text-gray-400">
+        保存するファイルは、このパスワードで暗号化します。忘れると、ファイルは開けません。
+      </p>
+      {amountsOmitted && (
+        <p className="text-xs text-amber-700">
+          金額を見る権限がないため、保存するファイルに金額は入りません。完全な控えは、所有者に保存を依頼してください。
+        </p>
+      )}
+
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" className="flex-1" onClick={handleSave} disabled={!canSave}>
           保存
         </Button>
-        <Button variant="outline" size="sm" className="flex-1" onClick={handleLoadClick} disabled={signedIn}>
-          読み込み
-        </Button>
+        {!signedIn && (
+          <Button variant="outline" size="sm" className="flex-1" onClick={handleLoadClick}>
+            読み込み
+          </Button>
+        )}
         <input
           ref={fileInputRef}
           type="file"
@@ -161,6 +195,8 @@ export function DataPortabilitySection() {
         />
       </div>
 
+      {locked && <UnlockForm onSubmit={(secret) => void applyImport(locked, secret)} onCancel={() => setLocked(undefined)} />}
+
       <p className="text-xs text-gray-400">
         {supportsFileSystemAccess
           ? linkedFileName
@@ -169,7 +205,7 @@ export function DataPortabilitySection() {
           : "このブラウザではファイルとの連携ができないため、保存のたびにダウンロード、読み込みのたびにファイル選択になります"}
       </p>
 
-      {signedIn && <p className="text-xs text-gray-400">ログイン中は、ファイルの読み込みはまだ使えません。</p>}
+      {signedIn && <ImportSection />}
 
       {error && <p className="text-xs text-red-500">{error}</p>}
     </div>

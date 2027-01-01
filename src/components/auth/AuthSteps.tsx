@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, ReactNode, useEffect, useState } from "react";
+import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
+import { rememberAccount } from "@/lib/accountChoice";
 import { CODE_FAILED, readCode, SIGN_IN_FAILED } from "@/lib/session";
 import { getSupabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -50,9 +51,52 @@ function Field({ label, ...input }: { label: string } & React.ComponentProps<typ
 
 const codeProps = { inputMode: "numeric" as const, autoComplete: "one-time-code", placeholder: "6桁の数字" };
 
+// For people who were invited: they have no password.
+function OtpSteps({ done, back }: Step & { back: () => void }) {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState("");
+  const token = code.normalize("NFKC").replace(/\s/g, "");
+  return (
+    <div className="space-y-2">
+      {!sent ? (
+        <StepForm
+          title="メールでログイン"
+          submit="コードを送る"
+          disabled={!email}
+          action={async () => {
+            // The same answer whether or not the address has a user.
+            await getSupabase().auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+            setSent(true);
+          }}
+        >
+          <Field label="メールアドレス" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </StepForm>
+      ) : (
+        <StepForm
+          title="届いたコードを入力"
+          submit="ログイン"
+          disabled={!/^\d{6,10}$/.test(token)}
+          action={async () => {
+            const { error } = await getSupabase().auth.verifyOtp({ email, token, type: "email" });
+            if (error) return "コードが正しくないか、期限が切れています";
+            await done();
+          }}
+        >
+          <p className="text-xs text-gray-600">招待されたアドレスなら、コードが届きます。期限は10分です。</p>
+          <Field label="メールの数字" value={code} onChange={(e) => setCode(e.target.value)} {...codeProps} placeholder="数字" />
+        </StepForm>
+      )}
+      <button type="button" onClick={back} className="text-xs text-indigo-600 hover:underline">パスワードでログインする</button>
+    </div>
+  );
+}
+
 export function PasswordStep({ done }: Step) {
+  const [byMail, setByMail] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  if (byMail) return <OtpSteps done={done} back={() => setByMail(false)} />;
   return (
     <StepForm
       title="ログイン"
@@ -67,6 +111,9 @@ export function PasswordStep({ done }: Step) {
       <Field label="メールアドレス" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
       <Field label="パスワード" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       <p className="text-xs text-gray-500">招待された人だけが使えます。</p>
+      <button type="button" onClick={() => setByMail(true)} className="text-xs text-indigo-600 hover:underline">
+        メールでコードを受け取る
+      </button>
     </StepForm>
   );
 }
@@ -165,42 +212,72 @@ export function ProfileStep({ done, userId }: Step & { userId: string }) {
   );
 }
 
-export function AccountStep({ done }: Step) {
-  const [name, setName] = useState("");
+// Shown until answered, also to people who already have an account of their own.
+export function Invitations({ done, onCount }: Step & { onCount?: (n: number) => void }) {
   const [invitations, setInvitations] = useState<{ id: string; account_name: string }[]>([]);
 
+  const load = useCallback(
+    () =>
+      getSupabase().rpc("my_invitations").then(({ data }) => {
+        setInvitations(data ?? []);
+        onCount?.(data?.length ?? 0);
+      }),
+    [onCount]
+  );
   useEffect(() => {
-    getSupabase().rpc("my_invitations").then(({ data }) => setInvitations(data ?? []));
-  }, []);
+    void load();
+  }, [load]);
+
+  return invitations.map((i) => (
+    <StepForm
+      key={i.id}
+      title={`「${i.account_name}」への招待`}
+      submit="参加する"
+      action={async () => {
+        const { data, error } = await getSupabase().rpc("accept_invitation", { p_id: i.id });
+        if (error) return "参加できませんでした。招待の期限が切れている可能性があります";
+        rememberAccount(data);
+        // The app has to load the other account from the start.
+        window.location.assign(window.location.href);
+        await done();
+      }}
+    >
+      {null}
+    </StepForm>
+  ));
+}
+
+export function AccountStep({ done }: Step) {
+  const [name, setName] = useState("");
+  const [invited, setInvited] = useState(0);
+
+  const create = (
+    <StepForm
+      title="アカウントの作成"
+      submit="作成する"
+      disabled={!name.trim()}
+      action={async () => {
+        const { error } = await getSupabase().rpc("create_account", { p_id: crypto.randomUUID(), p_name: name.trim() });
+        if (error) return "作成できませんでした";
+        await done();
+      }}
+    >
+      <Field label="アカウント名（会社名やチーム名）" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+    </StepForm>
+  );
 
   return (
     <div className="space-y-4">
-      {invitations.map((i) => (
-        <StepForm
-          key={i.id}
-          title={`「${i.account_name}」への招待`}
-          submit="参加する"
-          action={async () => {
-            const { error } = await getSupabase().rpc("accept_invitation", { p_id: i.id });
-            if (error) return "参加できませんでした。招待の期限が切れている可能性があります";
-            await done();
-          }}
-        >
-          {null}
-        </StepForm>
-      ))}
-      <StepForm
-        title="アカウントの作成"
-        submit="作成する"
-        disabled={!name.trim()}
-        action={async () => {
-          const { error } = await getSupabase().rpc("create_account", { p_id: crypto.randomUUID(), p_name: name.trim() });
-          if (error) return "作成できませんでした";
-          await done();
-        }}
-      >
-        <Field label="アカウント名（会社名やチーム名）" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-      </StepForm>
+      <Invitations done={done} onCount={setInvited} />
+      {/* Someone who was invited usually only wants to join. */}
+      {invited > 0 ? (
+        <details>
+          <summary className="cursor-pointer text-xs text-gray-500">招待とは別に、自分のアカウントを作る</summary>
+          <div className="pt-2">{create}</div>
+        </details>
+      ) : (
+        create
+      )}
     </div>
   );
 }

@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 3,
+  "exportedAt": "2026-03-01T00:00:00.000Z",
+  "members": [
+    {
+      "id": "m1",
+      "lastName": "架空",
+      "firstName": "一郎",
+      "company": "見本社",
+      "department": "開発",
+      "title": "主任",
+      "teamId": "g1",
+      "color": "#6366f1",
+      "dailyRateJpy": 40000,
+      "dailyHours": 7.5,
+      "allocationPct": 80,
+      "timeOff": [
+        {
+          "date": "2026-03-12",
+          "hours": 7.5
+        }
+      ]
+    },
+    {
+      "id": "m2",
+      "lastName": "仮名",
+      "firstName": "二郎",
+      "color": "#f59e0b",
+      "archivedAt": "2026-03-10"
+    }
+  ],
+  "teams": [
+    {
+      "id": "g1",
+      "name": "開発",
+      "color": "#000000"
+    }
+  ],
+  "projects": [
+    {
+      "id": "p1",
+      "name": "見本",
+      "color": "#10b981",
+      "charter": "目的",
+      "startDate": "2026-03-01",
+      "endDate": "2026-03-31",
+      "budgetJpy": 1000000,
+      "targetMarginRate": 20
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "設計",
+      "projectId": "p1",
+      "memberIds": [
+        "m1"
+      ],
+      "estimatedHours": 16,
+      "deadline": "2026-03-20",
+      "color": "#123456",
+      "texture": "dots",
+      "placements": [
+        {
+          "memberId": "m1",
+          "date": "2026-03-02",
+          "hours": 8,
+          "actualHours": 7.5
+        }
+      ],
+      "progressPct": 40,
+      "workStatus": "review",
+      "completedOn": "2026-03-19",
+      "priority": "high",
+      "description": "説明",
+      "tags": [
+        "Web"
+      ],
+      "reminderDaysBefore": [
+        3,
+        0
+      ],
+      "phaseId": "f2"
+    },
+    {
+      "id": "t2",
+      "title": "実装",
+      "projectId": "p1",
+      "memberIds": [],
+      "estimatedHours": 8,
+      "deadline": "2026-03-27",
+      "placements": [],
+      "workStatus": "todo",
+      "priority": "low",
+      "tags": []
+    }
+  ],
+  "settings": {
+    "weekendDays": [
+      0,
+      6
+    ],
+    "holidays": [
+      "2026-03-20"
+    ],
+    "fiscalYearStartMonth": 4
+  },
+  "baselines": [
+    {
+      "id": "b1",
+      "projectId": "p1",
+      "name": "当初計画",
+      "reason": "理由",
+      "savedOn": "2026-03-01",
+      "plannedCost": 40000,
+      "costIncomplete": true,
+      "tasks": [
+        {
+          "taskId": "t1",
+          "title": "設計",
+          "estimatedHours": 16,
+          "deadline": "2026-03-20",
+          "plannedByDate": {
+            "2026-03-02": 8
+          }
+        }
+      ]
+    }
+  ],
+  "taskHistory": [
+    {
+      "taskId": "t1",
+      "date": "2026-03-02",
+      "progressPct": 40,
+      "done": true,
+      "estimatedHours": 16,
+      "deadline": "2026-03-20"
+    },
+    {
+      "taskId": "t2",
+      "date": "2026-03-02",
+      "estimatedHours": 8,
+      "deadline": "2026-03-27"
+    }
+  ],
+  "dependencies": [
+    {
+      "predecessorId": "t1",
+      "successorId": "t2",
+      "lagDays": -1
+    }
+  ],
+  "phases": [
+    {
+      "id": "f1",
+      "projectId": "p1",
+      "name": "上流",
+      "sortOrder": 0
+    },
+    {
+      "id": "f2",
+      "projectId": "p1",
+      "parentId": "f1",
+      "name": "設計",
+      "sortOrder": 1
+    }
+  ],
+  "milestones": [
+    {
+      "id": "s1",
+      "projectId": "p1",
+      "phaseId": "f1",
+      "name": "納品",
+      "date": "2026-03-31",
+      "kind": "delivery",
+      "completedOn": "2026-03-30"
+    }
+  ]
+}

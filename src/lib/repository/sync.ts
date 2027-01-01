@@ -24,7 +24,11 @@ export class Stale extends Error {}
 export type Loaded = { data: PlannerData; versions: Map<string, number>; version: number; canViewCost: boolean };
 
 export async function loadAccount(backend: Backend, accountId: string, userId: string): Promise<Loaded> {
-  const select = (table: string, order: readonly string[]) => backend.select(table, "account_id", accountId, order);
+  // Read by key so that paging is stable, then put in the order they were added.
+  const select = async (table: string, order: readonly string[]) =>
+    (await backend.select(table, "account_id", accountId, order)).sort(
+      (a, b) => Number(a.seq ?? 0) - Number(b.seq ?? 0)
+    );
   const [account] = await backend.select("accounts", "id", accountId, ["id"]);
   if (!account) throw new Error("account_not_found");
 

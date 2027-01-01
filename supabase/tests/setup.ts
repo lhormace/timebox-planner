@@ -37,7 +37,7 @@ export type Who = { id: string; email: string; aal?: "aal1" | "aal2" } | null;
 export async function createDatabase() {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(STUBS);
-  for (const file of ["0001_init.sql", "0002_baselines.sql"]) {
+  for (const file of ["0001_init.sql", "0002_baselines.sql", "0003_import.sql", "0004_invite.sql", "0005_order_and_replace.sql"]) {
     await db.exec(readFileSync(`${process.cwd()}/supabase/migrations/${file}`, "utf8"));
   }
 

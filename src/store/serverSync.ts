@@ -8,8 +8,14 @@ import { Backend, loadAccount } from "@/lib/repository/sync";
 import { pauseStorage } from "@/lib/storage";
 import { usePlannerStore } from "@/store/usePlannerStore";
 
+type Account = { id: string; name: string; role?: string };
+
 type ServerStatus = EngineStatus & {
   accountName?: string;
+  accountId?: string;
+  userId?: string;
+  role?: string;
+  canViewCost?: boolean;
   resolve: (choices: Map<string, Side>) => void;
 };
 export const useServerStatus = create<ServerStatus>(() => ({
@@ -35,14 +41,14 @@ const warn = (e: BeforeUnloadEvent) => {
 let started: Promise<void> | undefined;
 
 // A second call while loading waits for the first, so nothing is shown early.
-export function startSync(backend: Backend, account: { id: string; name: string }, userId: string) {
+export function startSync(backend: Backend, account: Account, userId: string) {
   return (started ??= load(backend, account, userId).catch((error) => {
     started = undefined;
     throw error;
   }));
 }
 
-async function load(backend: Backend, account: { id: string; name: string }, userId: string) {
+async function load(backend: Backend, account: Account, userId: string) {
   // Nothing from the server may reach the browser's saved data.
   pauseStorage();
   const loaded = await loadAccount(backend, account.id, userId);
@@ -57,9 +63,10 @@ async function load(backend: Backend, account: { id: string; name: string }, use
     read: current,
     write: (data) => usePlannerStore.setState(data),
     busy: formOpen,
+    readOnly: account.role === "viewer",
     report: (status) => useServerStatus.setState(status),
   });
-  useServerStatus.setState({ accountName: account.name, resolve: (choices) => void engine.resolve(choices) });
+  useServerStatus.setState({ accountName: account.name, accountId: account.id, userId, role: account.role, canViewCost: loaded.canViewCost, resolve: (choices) => void engine.resolve(choices) });
 
   window.addEventListener("beforeunload", warn);
   usePlannerStore.subscribe(() => void engine.localChanged());
@@ -78,7 +85,7 @@ async function load(backend: Backend, account: { id: string; name: string }, use
   setInterval(() => void engine.retry(), 1000);
 
   // A new account has no holidays yet; give it the ones the app starts with.
-  if (loaded.version === 1 && loaded.data.settings.holidays.length === 0) {
+  if ((account.role ?? "owner") === "owner" && loaded.version === 1 && loaded.data.settings.holidays.length === 0) {
     usePlannerStore.getState().updateSettings({ holidays });
   }
 }

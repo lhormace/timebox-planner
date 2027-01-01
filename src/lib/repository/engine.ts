@@ -19,6 +19,7 @@ export function createEngine(options: {
   read: () => PlannerData;
   write: (data: PlannerData) => void;
   busy?: () => boolean; // true while it would disturb the person to refresh
+  readOnly?: boolean; // a viewer: only ever receive
   report: (status: EngineStatus) => void;
 }) {
   const { backend, accountId, userId, read, write, report } = options;
@@ -52,6 +53,14 @@ export function createEngine(options: {
   }
 
   async function run(choices: Map<string, Side>) {
+    if (options.readOnly) {
+      while (notified && !options.busy?.()) {
+        notified = false;
+        base = (await loadAccount(backend, accountId, userId)).data;
+        write(base);
+      }
+      return status("saved");
+    }
     let refused = 0;
     while (!failed && !waiting) {
       // A passive refresh waits while a form is open; a needed one doesn't.

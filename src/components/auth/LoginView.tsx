@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { readSession, Session } from "@/lib/readSession";
+import { isTrial } from "@/lib/trial";
 import { getSupabase, isServerConfigured } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
-import { AccountStep, EnrollStep, PasswordStep, ProfileStep, TotpStep } from "@/components/auth/AuthSteps";
+import { AccountStep, EnrollStep, Invitations, PasswordStep, ProfileStep, TotpStep } from "@/components/auth/AuthSteps";
 
 export function LoginView() {
   const [session, setSession] = useState<Session>({ phase: "loading", accounts: [] });
@@ -43,7 +44,11 @@ export function LoginView() {
           <div className="space-y-2 text-sm">
             <h2 className="text-base font-bold">ログインしました</h2>
             <p>アカウント：{session.accounts.map((a) => a.name).join("、")}</p>
-            <p className="text-xs text-gray-500">ログイン中のデータは、サーバーに保存します。このブラウザに保存していたデータは残っていて、ログアウトすると表示されます。</p>
+            {session.accounts.length > 1 && (
+              <p className="text-xs text-gray-500">表示するアカウントは、タイムラインの画面の上で切り替えます。</p>
+            )}
+            <Invitations done={refresh} />
+            <p className="text-xs text-gray-500">ログイン中のデータは、サーバーに保存します。このブラウザに保存していたデータは残っていて、空のアカウントには「設定」から取り込めます。</p>
           </div>
         );
       default:
@@ -62,8 +67,14 @@ export function LoginView() {
     <div className="min-h-screen bg-gray-50 px-4 py-10">
       <main className="mx-auto max-w-sm space-y-4 rounded-lg border border-gray-200 bg-white p-6">
         {isServerConfigured ? step() : <p className="text-sm text-gray-600">サーバー保存は、まだ使えません。</p>}
+        <p className="text-xs text-gray-500">ベータ版です。無料ですが、サービスは予告なく終了することがあります。</p>
         <div className="flex items-center justify-between border-t pt-3 text-xs">
-          <Link href="/" className="text-indigo-600 hover:underline">← タイムラインに戻る</Link>
+          {/* Without a sign-in there is no timeline to go back to. */}
+          {!isServerConfigured || session.phase === "ready" || (session.phase !== "loading" && isTrial()) ? (
+            <Link href="/" className="text-indigo-600 hover:underline">← タイムラインに戻る</Link>
+          ) : (
+            <Link href="/" className="text-indigo-600 hover:underline">← トップへ</Link>
+          )}
           {session.email && (
             <button type="button" onClick={() => void signOut()} className="text-gray-500 hover:underline">
               ログアウト（{session.email}）

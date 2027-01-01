@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-03-01T00:00:00.000Z",
+  "members": [
+    {
+      "id": "m1",
+      "lastName": "架空",
+      "firstName": "一郎",
+      "company": "見本社",
+      "department": "開発",
+      "title": "主任",
+      "teamId": "g1",
+      "color": "#6366f1",
+      "dailyRateJpy": 40000
+    }
+  ],
+  "teams": [
+    {
+      "id": "g1",
+      "name": "開発",
+      "color": "#000000"
+    }
+  ],
+  "projects": [
+    {
+      "id": "p1",
+      "name": "見本",
+      "color": "#10b981",
+      "charter": "目的",
+      "startDate": "2026-03-01",
+      "endDate": "2026-03-31",
+      "budgetJpy": 1000000,
+      "targetMarginRate": 20
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "設計",
+      "projectId": "p1",
+      "memberIds": [
+        "m1"
+      ],
+      "estimatedHours": 16,
+      "deadline": "2026-03-20",
+      "color": "#123456",
+      "texture": "dots",
+      "placements": [
+        {
+          "memberId": "m1",
+          "date": "2026-03-02",
+          "hours": 8,
+          "actualHours": 7.5
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "weekendDays": [
+      0,
+      6
+    ],
+    "holidays": [
+      "2026-03-20"
+    ],
+    "fiscalYearStartMonth": 4
+  }
+}

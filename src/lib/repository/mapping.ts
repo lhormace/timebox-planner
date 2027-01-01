@@ -190,12 +190,13 @@ export function fromServer({ account, rows, money }: ServerData): PlannerData {
   const amount = (kind: AmountKind, id: string) => money.amounts.get(`${kind}:${id}`);
 
   return {
-    settings: {
+    settings: compact({
       weekendDays: account.weekend_days as number[],
       holidays: account.holidays as string[],
       fiscalYearStartMonth: account.fiscal_year_start_month as number,
-      reminderDaysBefore: account.reminder_days_before as number[],
-    },
+      reminderDaysBefore:
+        String(account.reminder_days_before) === "3,0" ? undefined : (account.reminder_days_before as number[]),
+    }),
     teams: all(ordered(rows.teams), (r) => ({ id: r.id, name: r.name, color: r.color })),
     members: all(ordered(rows.members), (r) => {
       const off = rows.member_time_off
@@ -205,7 +206,8 @@ export function fromServer({ account, rows, money }: ServerData): PlannerData {
       return {
         id: r.id, teamId: r.team_id, lastName: r.last_name, firstName: r.first_name, company: r.company,
         department: r.department, title: r.title, color: r.color, archivedAt: r.archived_at,
-        dailyHours: r.daily_hours, allocationPct: r.allocation_pct, timeOff: off.length ? off : undefined,
+        dailyHours: r.daily_hours === 8 ? undefined : r.daily_hours,
+        allocationPct: r.allocation_pct === 100 ? undefined : r.allocation_pct, timeOff: off.length ? off : undefined,
         dailyRateJpy: money.rates.get(r.id),
       };
     }),

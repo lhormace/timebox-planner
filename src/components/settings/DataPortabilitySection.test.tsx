@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { encryptFile } from "@/lib/fileCrypto";
 import { DataPortabilitySection } from "@/components/settings/DataPortabilitySection";
 import { seed, storedTask } from "@/test/seed";
 
@@ -35,8 +36,24 @@ describe("DataPortabilitySection", () => {
     expect(await screen.findByText("JSONとして読み込めませんでした")).toBeInTheDocument();
     expect(storedTask().id).toBe("t1");
   });
-  it("UI-23 refuses a file over 10MB without reading it", async () => {
-    load("{}", 10 * 1024 * 1024 + 1);
-    expect(await screen.findByText("ファイルが大きすぎます（10MBまで）")).toBeInTheDocument();
+  it("UI-23 refuses a file over 14MB without reading it", async () => {
+    load("{}", 14 * 1024 * 1024 + 1);
+    expect(await screen.findByText("ファイルが大きすぎます（14MBまで）")).toBeInTheDocument();
+  });
+  it("UI-24 asks for the password of an encrypted file, then reads it", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    load(await encryptFile(JSON.stringify(data), "test-pass-1"));
+    fireEvent.change(await screen.findByLabelText("開くファイルのパスワード"), { target: { value: "test-pass-1" } });
+    fireEvent.click(screen.getByText("開く"));
+    await waitFor(() => expect(storedTask().id).toBe("new"), { timeout: 5000 });
+  }, 20_000);
+  it("UI-25 can't save until the password is typed twice", () => {
+    render(<DataPortabilitySection />);
+    const save = screen.getByText("保存").closest("button")!;
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("保存するファイルのパスワード"), { target: { value: "test-pass-1" } });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("パスワードの確認"), { target: { value: "test-pass-1" } });
+    expect(save).toBeEnabled();
   });
 });

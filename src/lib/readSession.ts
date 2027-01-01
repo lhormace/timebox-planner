@@ -5,7 +5,7 @@ export type Session = {
   phase: Phase;
   userId?: string;
   email?: string;
-  accounts: { id: string; name: string }[];
+  accounts: { id: string; name: string; role?: string }[];
   failed?: boolean;
 };
 
@@ -22,9 +22,12 @@ export async function readSession(): Promise<Session> {
     return { ...base, phase: getPhase({ signedIn: true, level: level.currentLevel, nextLevel: level.nextLevel }) };
   }
   const profile = await supabase.from("profiles").select("user_id").eq("user_id", user.id).maybeSingle();
-  const joined = await supabase.from("account_users").select("accounts(id, name)").eq("user_id", user.id);
+  const joined = await supabase.from("account_users").select("role, accounts(id, name)").eq("user_id", user.id);
   if (profile.error || joined.error) throw profile.error ?? joined.error;
-  const accounts = (joined.data as unknown as { accounts: { id: string; name: string } }[]).map((r) => r.accounts);
+  const accounts = (joined.data as unknown as { role: string; accounts: { id: string; name: string } }[]).map((r) => ({
+    ...r.accounts,
+    role: r.role,
+  }));
   return {
     ...base,
     accounts,

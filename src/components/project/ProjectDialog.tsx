@@ -99,6 +99,9 @@ function ProjectForm({
           <Input type="date" value={form.endDate} onChange={(e) => onChange({ endDate: e.target.value })} />
         </div>
       </div>
+      {form.startDate && form.endDate && form.startDate > form.endDate && (
+        <p role="alert" className="text-xs text-red-500">終了日は、開始日以降にしてください。</p>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <div className="grid gap-1">
           <Label className="text-xs text-gray-500">予算（円、任意）</Label>
@@ -159,8 +162,11 @@ export function ProjectDialog({ onClose }: Props) {
     if (confirm(message)) closeProject(project.id, today);
   };
 
+  // An account refuses a period that ends before it starts.
+  const reversed = (f: FormState) => f.startDate !== "" && f.endDate !== "" && f.startDate > f.endDate;
+
   const handleAdd = () => {
-    if (!form.name.trim()) return;
+    if (!form.name.trim() || reversed(form)) return;
     addProject({
       id: uuidv4(),
       name: form.name.trim(),
@@ -188,7 +194,7 @@ export function ProjectDialog({ onClose }: Props) {
   };
 
   const saveEdit = () => {
-    if (!editingId || !editForm.name.trim()) return;
+    if (!editingId || !editForm.name.trim() || reversed(editForm)) return;
     updateProject(editingId, {
       name: editForm.name.trim(),
       color: editForm.color,

@@ -17,6 +17,7 @@ const nextConfig: NextConfig = {
   basePath: isProd ? "/timebox-planner" : "",
   images: { unoptimized: true },
   env: {
+    NEXT_PUBLIC_BASE_PATH: isProd ? "/timebox-planner" : "",
     NEXT_PUBLIC_APP_VERSION: version,
     NEXT_PUBLIC_COMMIT_HASH: git("git rev-parse --short HEAD"),
     // Commit timestamp of HEAD — the closest available proxy for "when this

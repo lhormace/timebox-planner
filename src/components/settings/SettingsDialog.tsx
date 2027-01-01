@@ -49,7 +49,7 @@ export function SettingsDialog({ onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>設定</DialogTitle>
         </DialogHeader>

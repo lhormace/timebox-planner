@@ -8,6 +8,7 @@ import { TimelineGrid } from "@/components/timeline/TimelineGrid";
 import { TaskDialog } from "@/components/task/TaskDialog";
 import { TaskPlacementDialog } from "@/components/task/TaskPlacementDialog";
 import { useServerStatus } from "@/store/serverSync";
+import { getSupabase } from "@/lib/supabase";
 import { ReminderBell } from "@/components/notification/ReminderBell";
 import { CellAssignDialog } from "@/components/task/CellAssignDialog";
 import { MemberDialog } from "@/components/member/MemberDialog";
@@ -149,6 +150,11 @@ function Planner() {
             ヘルプ
           </Link>
           <ReminderBell />
+          {accountName && (
+            <Button variant="outline" size="sm" onClick={() => void getSupabase().auth.signOut()}>
+              ログアウト
+            </Button>
+          )}
           <Button size="sm" onClick={() => setDialogOpen(true)}>
             + タスク追加
           </Button>
