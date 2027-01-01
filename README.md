@@ -3,7 +3,7 @@
 メンバー×日付のグリッドにタスクを配置して、工数を計画するツールです。
 1日8時間の稼働時間にタスクを割り当てることで、「いつ仕事が終わるか」を確認できます。
 
-**公開サイト：** https://lhormace.github.io/timebox-planner/
+**公開サイト：** https://planner.lhormace.com/
 
 ## 主な機能
 
