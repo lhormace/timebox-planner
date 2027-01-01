@@ -221,6 +221,10 @@ export function TimelineGrid({
                           <PlacementBlock
                             key={task.id}
                             layout={layout}
+                            pending={
+                              placement.actualHours !== undefined ? undefined
+                              : dateStr < toIsoDate(new Date()) ? "unrecorded" : "future"
+                            }
                             color={task.color ?? project?.color ?? "#6366f1"}
                             texture={task.texture}
                             projectName={project?.name ?? ""}

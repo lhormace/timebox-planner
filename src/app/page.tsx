@@ -5,6 +5,7 @@ import Link from "next/link";
 import { addDays, subDays, format, parseISO, startOfToday } from "date-fns";
 import { ja } from "date-fns/locale";
 import { TimelineGrid } from "@/components/timeline/TimelineGrid";
+import { ConsumptionPanel } from "@/components/timeline/ConsumptionPanel";
 import { TaskDialog } from "@/components/task/TaskDialog";
 import { TaskPlacementDialog } from "@/components/task/TaskPlacementDialog";
 import { useServerStatus } from "@/store/serverSync";
@@ -296,6 +297,8 @@ function Planner() {
           </div>
         </div>
       )}
+
+      <ConsumptionPanel projectFilterId={projectFilterId} onTaskClick={setPlacementTaskId} />
 
       {/* Timeline */}
       <main className="px-6 pb-8">

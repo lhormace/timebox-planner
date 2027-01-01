@@ -32,4 +32,16 @@ describe("PlacementBlock", () => {
     expect(draw(0, 0)).toBeEmptyDOMElement();
     expect(draw(1).textContent).toBe("");
   });
+  it("UI-55 marks a past plan without an actual, and not a future one", () => {
+    const block = (pending: "future" | "unrecorded") =>
+      render(
+        <PlacementBlock
+          layout={layoutBlock({ memberId: "a", date: MON, hours: 8 })}
+          color="#000000" texture="none" projectName="P" taskTitle="設計" title="t"
+          pending={pending} onMouseDown={vi.fn()} onClick={vi.fn()}
+        />
+      ).container;
+    expect(block("unrecorded")).toHaveTextContent("✎");
+    expect(block("future")).not.toHaveTextContent("✎");
+  });
 });
