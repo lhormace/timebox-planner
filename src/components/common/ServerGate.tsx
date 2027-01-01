@@ -11,6 +11,8 @@ import { supabaseBackend } from "@/lib/repository/supabase";
 import { ConflictDialog } from "@/components/common/ConflictDialog";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { getSupabase, isServerConfigured } from "@/lib/supabase";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { startSync, useServerStatus } from "@/store/serverSync";
 
 const TEXT = {
@@ -119,7 +121,7 @@ export function ServerGate({ children }: { children: ReactNode }) {
             accountName
           )}
           ：{role === "viewer" ? "閲覧のみです。画面で変えても保存されません" : TEXT[state]}
-          <Link href="/account" className="ml-3 underline">参加者と認証アプリ</Link>
+          <Link href="/account" className={cn(buttonVariants({ variant: "outline", size: "xs" }), "ml-3")}>参加者と認証アプリ</Link>
           {dropped > 0 && (
             <span className="ml-2 text-red-600">
               削除されたものに追加した内容が{dropped}件あり、保存できませんでした。
@@ -142,10 +144,10 @@ export function ServerGate({ children }: { children: ReactNode }) {
       {signedOut && trial && !OPEN_PAGES.includes(path) && (
         <div className="bg-amber-50 px-6 py-1 text-xs text-amber-900" role="status">
           お試し中：データはこのブラウザの中だけに保存します。共有はできません。
-          <Link href="/login" className="ml-3 underline">ログイン</Link>
+          <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "xs" }), "ml-3")}>ログイン</Link>
           <button
             type="button"
-            className="ml-3 underline"
+            className={cn(buttonVariants({ variant: "outline", size: "xs" }), "ml-3")}
             onClick={() => {
               endTrial();
               // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load is wanted

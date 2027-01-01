@@ -132,22 +132,22 @@ function Planner() {
           <Button variant="outline" size="sm" onClick={() => setMemberDialogOpen(true)}>
             メンバー管理
           </Button>
-          <Link href="/tasks" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link href="/tasks" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             タスク管理
           </Link>
-          <Link href="/timesheet" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link href="/timesheet" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             週の実績入力
           </Link>
           <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
             設定
           </Button>
-          <Link href="/gantt" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link href="/gantt" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             ガント
           </Link>
-          <Link href="/contracts" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link href="/contracts" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             発注と受入
           </Link>
-          <Link href="/help" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link href="/help" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             ヘルプ
           </Link>
           <ReminderBell />
