@@ -179,6 +179,7 @@ export function LandingPage() {
       <footer className={`${css.wrap} ${css.footer}`}>
         <span>Timebox Planner</span>
         <Link href="/help">ヘルプ</Link>
+        <Link href="/privacy">個人情報の取り扱い</Link>
       </footer>
     </div>
   );

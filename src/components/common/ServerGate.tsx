@@ -23,12 +23,13 @@ const TEXT = {
 const TOP = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`;
 const LOGIN = `${TOP}login`;
 // Readable without signing in.
-const OPEN_PAGES = ["/login", "/help", "/welcome"];
+const OPEN_PAGES = ["/login", "/help", "/welcome", "/privacy"];
 
 // With a server set up, the app is only shown to someone who has signed in.
 export function ServerGate({ children }: { children: ReactNode }) {
   const [checked, setChecked] = useState(!isServerConfigured);
   const [failed, setFailed] = useState(false);
+  const [framed, setFramed] = useState(false);
   const { accountName, state, dropped, role } = useServerStatus();
   const [expired, setExpired] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
@@ -43,6 +44,8 @@ export function ServerGate({ children }: { children: ReactNode }) {
 
   const check = useCallback(async () => {
     try {
+      // Another site could lay something over the app to steal clicks.
+      if (window.top !== window.self) return setFramed(true);
       // Before anything of the account is loaded.
       if (await signOutIfExpired()) return;
       const session = await readSession();
@@ -83,6 +86,7 @@ export function ServerGate({ children }: { children: ReactNode }) {
     if (blocked) window.location.replace(LOGIN);
   }, [blocked]);
 
+  if (framed) return <p className="p-8 text-sm">ほかのサイトの中では表示できません。直接開いてください。</p>;
   if (failed) {
     return (
       <div className="space-y-3 p-8 text-sm">
@@ -115,7 +119,7 @@ export function ServerGate({ children }: { children: ReactNode }) {
             accountName
           )}
           ：{role === "viewer" ? "閲覧のみです。画面で変えても保存されません" : TEXT[state]}
-          <Link href="/account" className="ml-3 underline">参加者と招待</Link>
+          <Link href="/account" className="ml-3 underline">参加者と認証アプリ</Link>
           {dropped > 0 && (
             <span className="ml-2 text-red-600">
               削除されたものに追加した内容が{dropped}件あり、保存できませんでした。

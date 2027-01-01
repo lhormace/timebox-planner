@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Link from "next/link";
+import { useServerStatus } from "@/store/serverSync";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import { toIsoDate } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { SalesForm } from "@/components/contracts/SalesForm";
 const TABS = ["採算", "受注", "発注と成果物", "不具合", "変更", "その他の費用"] as const;
 
 export function ContractsView() {
+  const signedIn = useServerStatus((st) => st.accountName !== undefined);
   const { projects, purchaseOrders, deliverables } = usePlannerStore();
   const [projectId, setProjectId] = useState((projects.find((p) => !p.closedOn) ?? projects[0])?.id ?? "");
   const [tab, setTab] = useState<(typeof TABS)[number]>("採算");
@@ -28,9 +30,11 @@ export function ContractsView() {
         <Link href="/" className="text-sm text-indigo-600 hover:underline">← タイムラインに戻る</Link>
       </header>
       <main className="mx-auto max-w-4xl space-y-3 px-4 py-4">
-        <p className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          金額はこのブラウザに暗号化されずに保存されます。サーバー保存に対応するまでは、架空の金額で試してください。
-        </p>
+        {!signedIn && (
+          <p className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            金額はこのブラウザに暗号化されずに保存されます。実際の金額は入れず、架空の金額で試してください。
+          </p>
+        )}
         {!project ? (
           <p className="text-sm text-gray-400">先にプロジェクトを登録してください</p>
         ) : (

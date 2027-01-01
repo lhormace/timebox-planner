@@ -118,7 +118,8 @@ export function PasswordStep({ done }: Step) {
   );
 }
 
-export function EnrollStep({ done }: Step) {
+// `name` tells several apps of one person apart.
+export function EnrollStep({ done, name }: Step & { name?: string }) {
   const [factor, setFactor] = useState<{ id: string; qr: string; secret: string }>();
   const [code, setCode] = useState("");
   const [failed, setFailed] = useState(false);
@@ -133,7 +134,7 @@ export function EnrollStep({ done }: Step) {
         if (f.status !== "verified") await mfa.unenroll({ factorId: f.id });
       }
       if (stale) return;
-      const { data, error } = await mfa.enroll({ factorType: "totp", friendlyName: `totp-${Date.now()}` });
+      const { data, error } = await mfa.enroll({ factorType: "totp", friendlyName: name ?? `totp-${Date.now()}` });
       if (stale) return;
       if (error || !data) setFailed(true);
       else setFactor({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
@@ -141,7 +142,7 @@ export function EnrollStep({ done }: Step) {
     return () => {
       stale = true;
     };
-  }, []);
+  }, [name]);
 
   return (
     <StepForm

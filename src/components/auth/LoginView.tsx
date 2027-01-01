@@ -67,7 +67,7 @@ export function LoginView() {
     <div className="min-h-screen bg-gray-50 px-4 py-10">
       <main className="mx-auto max-w-sm space-y-4 rounded-lg border border-gray-200 bg-white p-6">
         {isServerConfigured ? step() : <p className="text-sm text-gray-600">サーバー保存は、まだ使えません。</p>}
-        <p className="text-xs text-gray-500">ベータ版です。無料ですが、サービスは予告なく終了することがあります。</p>
+        <p className="text-xs text-gray-500">ベータ版です。無料ですが、サービスは予告なく終了することがあります。<Link href="/privacy" className="ml-1 underline">個人情報の取り扱い</Link></p>
         <div className="flex items-center justify-between border-t pt-3 text-xs">
           {/* Without a sign-in there is no timeline to go back to. */}
           {!isServerConfigured || session.phase === "ready" || (session.phase !== "loading" && isTrial()) ? (

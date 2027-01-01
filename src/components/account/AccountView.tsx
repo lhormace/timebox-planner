@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { inviteError, Role, ROLE_LABEL } from "@/lib/invite";
 import { getSupabase } from "@/lib/supabase";
+import { AuthenticatorSection } from "@/components/account/AuthenticatorSection";
 import { useServerStatus } from "@/store/serverSync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,7 +91,7 @@ export function AccountView() {
     <div className="min-h-screen bg-gray-50 px-4 py-8">
       <main className="mx-auto max-w-lg space-y-5 rounded-lg border border-gray-200 bg-white p-6 text-sm">
         <Link href="/" className="text-xs text-indigo-600 hover:underline">← タイムラインに戻る</Link>
-        <h1 className="text-lg font-bold">参加者と招待</h1>
+        <h1 className="text-lg font-bold">参加者と認証アプリ</h1>
         {!accountId ? (
           <p className="text-gray-600">
             <Link href="/login" className="text-indigo-600 underline">ログイン</Link>すると使えます。
@@ -179,6 +180,7 @@ export function AccountView() {
               </>
             )}
             {message && <p role="status" className="text-xs text-gray-700">{message}</p>}
+            <AuthenticatorSection />
           </>
         )}
       </main>
