@@ -6,6 +6,7 @@ import { buildExport, exportFileName, parseImport, PlannerData } from "@/lib/dat
 import { pickContracts } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useServerStatus } from "@/store/serverSync";
 
 // Far above what the browser can store; reading more would only freeze the page.
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -30,6 +31,8 @@ export function DataPortabilitySection() {
     loadData,
   } = usePlannerStore();
   const store = usePlannerStore();
+  // Loading a file into an account is a later step; saving a copy still works.
+  const signedIn = useServerStatus((s) => s.accountName !== undefined);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fileHandleRef = useRef<FileSystemFileHandle | null>(null);
   const [linkedFileName, setLinkedFileName] = useState<string | null>(null);
@@ -146,7 +149,7 @@ export function DataPortabilitySection() {
         <Button variant="outline" size="sm" className="flex-1" onClick={handleSave}>
           保存
         </Button>
-        <Button variant="outline" size="sm" className="flex-1" onClick={handleLoadClick}>
+        <Button variant="outline" size="sm" className="flex-1" onClick={handleLoadClick} disabled={signedIn}>
           読み込み
         </Button>
         <input
@@ -165,6 +168,8 @@ export function DataPortabilitySection() {
             : "「保存」で保存先ファイルを選ぶと、以降はそのファイルに上書き保存されます"
           : "このブラウザではファイルとの連携ができないため、保存のたびにダウンロード、読み込みのたびにファイル選択になります"}
       </p>
+
+      {signedIn && <p className="text-xs text-gray-400">ログイン中は、ファイルの読み込みはまだ使えません。</p>}
 
       {error && <p className="text-xs text-red-500">{error}</p>}
     </div>

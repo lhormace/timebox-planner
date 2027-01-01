@@ -7,6 +7,13 @@ export const BACKUP_KEY = "timebox-planner-backup-v0";
 // either. Writing is then stopped so the original stays untouched.
 let readOnly = false;
 
+// Set while signed in: the account's data is never written to the browser.
+// Only a reload, which reads the local data again, clears it.
+let paused = false;
+export const pauseStorage = () => {
+  paused = true;
+};
+
 export function keepBackup(): void {
   try {
     const original = localStorage.getItem(STORAGE_KEY);
@@ -41,7 +48,7 @@ export function subscribeSaveFailed(listener: () => void) {
 const storage: StateStorage = {
   getItem: (name) => localStorage.getItem(name),
   setItem: (name, value) => {
-    if (readOnly) return;
+    if (readOnly || paused) return;
     try {
       localStorage.setItem(name, value);
       setSaveFailed(false);
@@ -49,7 +56,9 @@ const storage: StateStorage = {
       setSaveFailed(true);
     }
   },
-  removeItem: (name) => localStorage.removeItem(name),
+  removeItem: (name) => {
+    if (!paused) localStorage.removeItem(name);
+  },
 };
 
 export const plannerStorage = createJSONStorage(() => storage);

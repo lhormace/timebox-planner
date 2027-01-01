@@ -7,6 +7,7 @@ import { ja } from "date-fns/locale";
 import { TimelineGrid } from "@/components/timeline/TimelineGrid";
 import { TaskDialog } from "@/components/task/TaskDialog";
 import { TaskPlacementDialog } from "@/components/task/TaskPlacementDialog";
+import { useServerStatus } from "@/store/serverSync";
 import { ReminderBell } from "@/components/notification/ReminderBell";
 import { CellAssignDialog } from "@/components/task/CellAssignDialog";
 import { MemberDialog } from "@/components/member/MemberDialog";
@@ -59,6 +60,7 @@ function Planner() {
 
   const { tasks, projects, members, settings, dependencies, resetAll } = usePlannerStore();
   const contracts = usePlannerStore();
+  const accountName = useServerStatus((s) => s.accountName);
   const scheduleTasks = withPartnerSchedule(tasks, contracts, settings, toIsoDate(new Date()));
   // Closed projects keep their records but raise no warnings.
   const closed = new Set(projects.filter((p) => p.closedOn).map((p) => p.id));
@@ -150,17 +152,20 @@ function Planner() {
           <Button size="sm" onClick={() => setDialogOpen(true)}>
             + タスク追加
           </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              if (confirm("すべてのデータを初期化します。よろしいですか？")) {
-                resetAll();
-              }
-            }}
-          >
-            データ初期化
-          </Button>
+          {/* Resetting would delete the account's data on the server. */}
+          {!accountName && (
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                if (confirm("すべてのデータを初期化します。よろしいですか？")) {
+                  resetAll();
+                }
+              }}
+            >
+              データ初期化
+            </Button>
+          )}
         </div>
       </header>
 

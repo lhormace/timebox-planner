@@ -6,7 +6,7 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   test: {
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "supabase/tests/*.test.ts"],
     // Screen tests opt into a DOM with `// @vitest-environment happy-dom`.
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
