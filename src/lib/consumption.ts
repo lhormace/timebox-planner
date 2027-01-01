@@ -12,7 +12,7 @@ export type Consumption = {
   status: ConsumptionStatus;
   estimated: number;
   actual: number;
-  plannedToDate: number; // planned hours of past days, and of days already recorded
+  plannedToDate: number; // planned hours up to and including today, and of days already recorded
   progressPct?: number;
   amount: number; // hours over or behind, or the number of unrecorded days
 };
@@ -24,7 +24,7 @@ export function getConsumption(task: Task, today: string): Consumption {
   const v = getTaskVariance(task, today);
   const plannedToDate = roundHours(
     task.placements
-      .filter((p) => p.date < today || p.actualHours !== undefined)
+      .filter((p) => p.date <= today || p.actualHours !== undefined) // today counts in full
       .reduce((sum, p) => sum + p.hours, 0)
   );
   const over = roundHours(v.actual - v.estimated);
